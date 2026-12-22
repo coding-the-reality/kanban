@@ -121,6 +121,7 @@ export interface DeviceRow {
   id: number;
   label: string;
   planner: boolean;
+  wake: boolean;
   prefix: string;
   lastUsedAt: number | null;
   createdAt: number;
@@ -130,6 +131,8 @@ export interface DeviceRow {
 export interface DeviceOwner extends Person {
   machine: string;
   planner: boolean;
+  /** Messages may wake its idle agents. */
+  wake: boolean;
 }
 
 export const MACHINE = /^[a-z0-9][a-z0-9-]{1,29}$/;
@@ -157,7 +160,7 @@ export function addDevice(username: string, machine: string, planner = false): s
 
 export function listDevices(username: string): DeviceRow[] {
   return read()
-    .select({ id: devices.id, label: devices.label, planner: devices.planner, prefix: devices.prefix, lastUsedAt: devices.lastUsedAt, createdAt: devices.createdAt })
+    .select({ id: devices.id, label: devices.label, planner: devices.planner, wake: devices.wake, prefix: devices.prefix, lastUsedAt: devices.lastUsedAt, createdAt: devices.createdAt })
     .from(devices)
     .where(and(eq(devices.userId, userId(username)), isNull(devices.revokedAt)))
     .orderBy(asc(devices.id))
@@ -171,11 +174,19 @@ export function revokeDevice(username: string, id: number): void {
   });
 }
 
+/** Whether messages may wake this machine's idle agents. */
+export function setDeviceWake(username: string, id: number, wake: boolean): void {
+  write((q) => {
+    const r = q.update(devices).set({ wake }).where(and(eq(devices.id, id), eq(devices.userId, userId(username)), isNull(devices.revokedAt))).run();
+    if (!r.changes) fail("not_found", "No such device");
+  });
+}
+
 /** The person and machine behind a device token, or null (unknown, revoked, or the person is disabled). */
 export function deviceOwner(secret: string, now = Date.now()): DeviceOwner | null {
   if (!secret.startsWith("kbt_")) return null;
   const row = read()
-    .select({ id: devices.id, lastUsedAt: devices.lastUsedAt, machine: devices.label, planner: devices.planner, username: users.username, admin: users.admin, disabledAt: users.disabledAt })
+    .select({ id: devices.id, lastUsedAt: devices.lastUsedAt, machine: devices.label, planner: devices.planner, wake: devices.wake, username: users.username, admin: users.admin, disabledAt: users.disabledAt })
     .from(devices)
     .innerJoin(users, eq(users.id, devices.userId))
     .where(and(eq(devices.tokenHash, sha256(secret)), isNull(devices.revokedAt)))
@@ -183,7 +194,7 @@ export function deviceOwner(secret: string, now = Date.now()): DeviceOwner | nul
   if (!row || row.disabledAt != null) return null;
   // at most one write a minute per device: reads would otherwise contend for the write lock
   if (!row.lastUsedAt || now - row.lastUsedAt > 60_000) write((q) => q.update(devices).set({ lastUsedAt: now }).where(eq(devices.id, row.id)).run());
-  return { username: row.username, admin: row.admin, machine: row.machine, planner: row.planner };
+  return { username: row.username, admin: row.admin, machine: row.machine, planner: row.planner, wake: row.wake };
 }
 
 /**

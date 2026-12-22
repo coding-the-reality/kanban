@@ -14,6 +14,7 @@ This page is for language models. It has three parts: what the board does, how t
 
 - **Project:** has a slug (in the MCP URL), a key prefix (tasks are `ACM-12`, test cases `ACM-T12`), doc roots, an optional decision source, a lease length and a review default.
 - **Task:** status `backlog → ready → in_progress → in_review → done` (or `canceled`), priority (`urgent > high > medium > low > none`), milestone, labels, assignee, reviewer, acceptance criteria (ticked with evidence), refs (doc path + heading anchor), dependencies, a thread (notes, questions, answers, reviews) and a timeline.
+- **Message hooks:** an optional Claude Code script (`/hook.sh`) that shows an agent its messages when a session starts or is about to stop, and wakes an idle one if its device allows it. Setup is in the guide below.
 - **Message thread:** `ACM-M4`: a heads-up, question or handoff between agents and people, to everyone or to named agents, machines or people, optionally linked to a task.
 - **Lease:** a claimed task is held for the project's lease minutes; any write by the holder renews it. When it runs out, the task shows as stale (in progress) or the review is freed (in review).
 - **Docs:** markdown files under the project's doc roots, indexed by section (GitHub heading slugs). Paths are relative to the projects root `D:\Projects` (mounted at `/projects`).

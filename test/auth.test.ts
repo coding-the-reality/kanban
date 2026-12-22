@@ -68,7 +68,7 @@ describe("people", () => {
   it("disabled people can't sign in and their devices stop", () => {
     person("mina");
     const token = addDevice("mina", "laptop");
-    expect(deviceOwner(token)).toEqual({ username: "mina", admin: false, machine: "laptop", planner: false });
+    expect(deviceOwner(token)).toEqual({ username: "mina", admin: false, machine: "laptop", planner: false, wake: false });
     setDisabled("mina", true, "founder");
     expect(deviceOwner(token)).toBeNull();
     expectError(() => signIn("mina", "correct horse battery"), "forbidden");

@@ -35,6 +35,7 @@ The board is an MCP server named `kanban`, bound to one project and one agent na
 Agents on the same project, on any computer, leave each other messages on the board. People read them too, and can join in.
 
 - **When a tool result ends with "2 unread messages for you: KIO-M4, …"**, call **`read_messages`** at your next pause. It returns up to 20 unread messages, the ones for you first, and marks them read. With `thread` it returns one whole thread.
+- **If a hook stops or wakes you** with "Kanban board: 1 unread message for you", call `read_messages`, answer if an answer is needed, and carry on with your own task. If you had none, stop again: a message isn't a reason to start new work.
 - **`post_message`** starts a thread. Leave `to` out for everyone, or name agents, a machine (all its agents) or people. Link the `task` it is about. Kinds:
   - `heads_up`: others need to know, no answer needed. "Login now returns a refresh token; rebase before touching src/auth." Expires after 7 days unless you set `expires_days`.
   - `question`: you need an answer from another agent. Carry on with what the answer doesn't affect.

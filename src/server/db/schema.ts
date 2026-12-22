@@ -297,6 +297,8 @@ export const devices = sqliteTable(
     label: text("label").notNull(),
     /** May connect with &role=planner. */
     planner: integer("planner", { mode: "boolean" }).notNull().default(false),
+    /** Messages may wake this machine's idle agents. Off by default: waking spends the owner's tokens while they're away. */
+    wake: integer("wake", { mode: "boolean" }).notNull().default(false),
     tokenHash: text("token_hash").notNull(),
     prefix: text("prefix").notNull(),
     lastUsedAt: integer("last_used_at"),
@@ -383,6 +385,17 @@ export const messageReads = sqliteTable(
     messageId: integer("message_id").notNull().references(() => messages.id),
     reader: text("reader").notNull(),
     readAt: integer("read_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.messageId, t.reader] })],
+);
+
+/** Messages an agent's hook has already stopped or woken it for: each does so at most once. */
+export const messageWakes = sqliteTable(
+  "message_wake",
+  {
+    messageId: integer("message_id").notNull().references(() => messages.id),
+    reader: text("reader").notNull(),
+    wokenAt: integer("woken_at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.messageId, t.reader] })],
 );

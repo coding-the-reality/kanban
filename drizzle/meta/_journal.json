@@ -78,6 +78,13 @@
       "when": 1797960691917,
       "tag": "0010_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797970889119,
+      "tag": "0011_message_wakes",
+      "breakpoints": true
     }
   ]
 }

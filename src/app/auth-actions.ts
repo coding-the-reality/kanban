@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { SESSION_COOKIE, SESSION_MS, signSession } from "@/server/auth-cookie";
 import { ServiceError } from "@/server/services/core";
-import { acceptInvite, addDevice, invite, revokeDevice, setDisabled, signIn } from "@/server/services/users";
+import { acceptInvite, addDevice, invite, revokeDevice, setDeviceWake, setDisabled, signIn } from "@/server/services/users";
 import { actor } from "@/server/session";
 import type { Result } from "./actions";
 
@@ -48,6 +48,10 @@ export async function addDeviceAction(machine: string, planner: boolean) {
 
 export async function revokeDeviceAction(id: number) {
   return run(async () => revokeDevice((await actor()).username, arg(z.number().int(), id)));
+}
+
+export async function setDeviceWakeAction(id: number, wake: boolean) {
+  return run(async () => setDeviceWake((await actor()).username, arg(z.number().int(), id), wake === true));
 }
 
 async function admin(): Promise<string> {

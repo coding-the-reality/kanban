@@ -2,13 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { authRequired, presentedToken, SESSION_COOKIE, tokenGrace, verifySession } from "@/server/auth-cookie";
 
 // signed-out visitors may only sign in, accept an invite, or read the health check and the agent docs
-const OPEN = /^\/(login|invite\/[^/]+|api\/health|llms\.txt)$/;
+const OPEN = /^\/(login|invite\/[^/]+|api\/health|llms\.txt|hook\.sh)$/;
 // agents send a device token here; the route checks it against the database
-const BEARER = /^\/(mcp|api\/events)$/;
+const BEARER = /^\/(mcp|api\/events|api\/messages)$/;
 
 /**
  * With KANBAN_AUTH=required, every request needs the signed sign-in cookie (or, for agents, a token).
- * This is the fast gate; server actions, the layout, /mcp and /api/events check the database as well.
+ * This is the fast gate; server actions, the layout, /mcp and the /api routes check the database as well.
  */
 export function proxy(req: NextRequest): NextResponse {
   if (!authRequired()) return NextResponse.next();

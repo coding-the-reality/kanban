@@ -3,11 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { ArrowLeft, Copy } from "lucide-react";
-import { addDeviceAction, inviteAction, revokeDeviceAction, setDisabledAction, signOutAction } from "@/app/auth-actions";
+import { addDeviceAction, inviteAction, revokeDeviceAction, setDeviceWakeAction, setDisabledAction, signOutAction } from "@/app/auth-actions";
 import { Field, Input, Select } from "@/components/form";
 import { Avatar, Badge, Button, relTime } from "@/components/kb";
 import { toast } from "@/components/toast";
 import { useAction } from "@/components/use-action";
+import { hookSettings } from "@/lib/hook-settings";
 import type { DeviceRow, Person, PersonRow } from "@/server/services/users";
 
 function Section({ title, hint, children }: { title: string; hint: React.ReactNode; children: React.ReactNode }) {
@@ -60,7 +61,8 @@ function Devices({ devices, projects }: { devices: DeviceRow[]; projects: string
       setPlanner(false);
     }
   };
-  const command = minted && `claude mcp add --transport http kanban "${origin()}/mcp?project=${project}&agent=${minted.label}-dev" --header "X-Board-Token: ${minted.token}"`;
+  const url = minted && `${origin()}/mcp?project=${project}&agent=${minted.label}-dev`;
+  const command = minted && `claude mcp add --transport http kanban "${url}" --header "X-Board-Token: ${minted.token}"`;
 
   return (
     <Section
@@ -69,7 +71,7 @@ function Devices({ devices, projects }: { devices: DeviceRow[]; projects: string
         <>
           One token per machine your agents run on. Agents send it in the <code className="font-mono text-[12px]">X-Board-Token</code> header on every call; revoke it here and they stop at once. Agents using it are named
           after the machine: <code className="font-mono text-[12px]">claude-pc-dev</code>, <code className="font-mono text-[12px]">claude-pc-review</code>. Only a planner token may connect with{" "}
-          <code className="font-mono text-[12px]">&amp;role=planner</code>.
+          <code className="font-mono text-[12px]">&amp;role=planner</code>. <b className="font-medium">Can be woken</b> lets a message start an idle agent on that machine, if its message hooks are set up; it uses your tokens while you&apos;re away.
         </>
       }
     >
@@ -87,7 +89,7 @@ function Devices({ devices, projects }: { devices: DeviceRow[]; projects: string
         </Button>
       </form>
 
-      {minted && command && (
+      {minted && url && command && (
         <div className="flex flex-col gap-2">
           <p className="text-body-sm text-fg-secondary">
             Token for <b className="font-medium text-fg-primary">{minted.label}</b>. It is shown only now; the board keeps only a hash. Run this in the repo, then restart Claude Code:
@@ -105,6 +107,8 @@ function Devices({ devices, projects }: { devices: DeviceRow[]; projects: string
           )}
           <Secret label="Connect Claude Code" value={command} />
           <Secret label="Review watcher (optional)" value={`curl -sN -H "X-Board-Token: ${minted.token}" "${origin()}/api/events?project=${project}&status=in_review"`} />
+          <Secret label="Message hooks, 1 of 2 (optional): download the script" value={`curl -fsS "${origin()}/hook.sh" -o ~/.claude/kanban-messages.sh`} />
+          <Secret label="Message hooks, 2 of 2: merge into .claude/settings.local.json in the repo" value={hookSettings(url, minted.token)} />
           <Secret label="Token only" value={minted.token} />
         </div>
       )}
@@ -115,6 +119,17 @@ function Devices({ devices, projects }: { devices: DeviceRow[]; projects: string
             <li key={d.id} className="flex items-center gap-3 border-b border-border-subtle px-3 py-2 last:border-b-0">
               <span className="min-w-0 flex-1 truncate text-body text-fg-primary">{d.label}</span>
               {d.planner && <Badge>Planner</Badge>}
+              <label className="flex items-center gap-1.5 text-body-sm text-fg-secondary" title="A message for an idle agent on this machine wakes it. That uses your tokens while you're away.">
+                <input
+                  type="checkbox"
+                  className="size-3.5 accent-(--color-accent)"
+                  aria-label={`Messages can wake ${d.label}`}
+                  checked={d.wake}
+                  disabled={pending}
+                  onChange={(e) => run(() => setDeviceWakeAction(d.id, e.target.checked), e.target.checked ? `Messages can wake idle agents on ${d.label}` : `Messages no longer wake agents on ${d.label}`)}
+                />
+                Can be woken
+              </label>
               <span className="font-mono text-[11px] text-fg-tertiary">{d.prefix}…</span>
               <span className="w-[120px] text-meta text-fg-tertiary">{d.lastUsedAt ? `used ${relTime(d.lastUsedAt)}` : "never used"}</span>
               <Button size="sm" variant="danger" onClick={() => run(() => revokeDeviceAction(d.id), `Revoked ${d.label}`)}>
