@@ -1,0 +1,11 @@
+node_modules
+.next
+data
+backups
+test-results
+playwright-report
+design-systems
+*.tsbuildinfo
+.env*
+Dockerfile
+docker-compose.yml

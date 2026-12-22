@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Graph · Kioku · Kanban (prototype)</title>
+<style>
+  /* Quiet Workbench tokens (src/styles/tokens.css) */
+  :root {
+    --canvas: #ffffff; --page: #ffffff;
+    --fg-1: #1d1c1a; --fg-2: #57544e; --fg-3: #6b6760;
+    --surface-1: #f4f3f0; --surface-muted: #f7f6f3; --surface-2: #e9e7e2;
+    --border: #e9e7e2; --border-subtle: #f0eeea; --border-strong: #dad7d0;
+    --accent: #4b5bd6; --accent-hover: #4553bf; --accent-tint: #e3e5f8; --accent-tint-fg: #3f4583;
+    --success: #25754b; --warning: #c48a1e; --danger: #b23c30; --purple: #8763c6;
+    --green-bg: #dcefe5; --green-fg: #1d5a3a; --amber-bg: #f6e8c8; --amber-fg: #79591c; --red-bg: #f6dedb; --red-fg: #8a2c22;
+    --shadow-xs: 0 1px 2px 0 rgba(28, 25, 20, 0.05);
+    --shadow-sm: 0 1px 2px 0 rgba(28, 25, 20, 0.04), 0 0 0 1px var(--border);
+    --shadow-card: 0 1px 2px rgba(28, 25, 20, 0.04), 0 4px 14px -6px rgba(28, 25, 20, 0.10), 0 0 0 1px var(--border);
+    --shadow-lift: 0 2px 4px rgba(28, 25, 20, 0.05), 0 14px 30px -12px rgba(28, 25, 20, 0.22), 0 0 0 1px var(--border-strong);
+    --shadow-pop: 0 12px 32px -8px rgba(28, 25, 20, 0.16), 0 0 0 1px var(--border);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --wire: #d6d2ca; --wire-hot: var(--accent); --crit: #c2410c;
+    --stage: #f8f7f4; --dots: #e7e4de;
+    --font: "Geist", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --canvas: #1f1f1e; --page: #1a1a19;
+    --fg-1: #eceae5; --fg-2: #b5b2ab; --fg-3: #8f8b84;
+    --surface-1: #151514; --surface-muted: #1a1a19; --surface-2: #2c2b29;
+    --border: #2c2b29; --border-subtle: #252523; --border-strong: #3a3936;
+    --accent: #8e9af3; --accent-hover: #a3adf6; --accent-tint: #272a3c; --accent-tint-fg: #a9b2f6;
+    --green-bg: #1f3329; --green-fg: #7fcaa0; --amber-bg: #3a3020; --amber-fg: #e0b55e; --red-bg: #3d2421; --red-fg: #ef9a8f;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px -8px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--border);
+    --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.3), 0 16px 34px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--border-strong);
+    --wire: #3d3b38; --crit: #f08a5d; --stage: #161615; --dots: #242422;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--page); color: var(--fg-2); font: 400 12.5px/1.45 var(--font); -webkit-font-smoothing: antialiased; overflow: hidden; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- app shell, as in the board ---------- */
+  .app { display: grid; grid-template-columns: 252px 1fr; height: 100vh; }
+  .sidebar { background: var(--surface-1); border-right: 1px solid var(--border); padding: 10px 8px; display: flex; flex-direction: column; gap: 10px; }
+  .switcher { display: flex; align-items: center; gap: 8px; padding: 6px 8px; color: var(--fg-1); font-weight: 600; font-size: 13.5px; }
+  .tile { width: 22px; height: 22px; border-radius: 6px; background: var(--accent-tint); color: var(--accent-tint-fg); display: grid; place-items: center; font: 600 10px var(--mono); }
+  .nav { display: flex; flex-direction: column; gap: 1px; }
+  .nav a { display: flex; align-items: center; gap: 9px; padding: 5px 8px; border-radius: 7px; color: var(--fg-2); text-decoration: none; font-size: 13.5px; font-weight: 450; }
+  .nav a:hover { background: var(--surface-2); color: var(--fg-1); }
+  .nav a.sub { padding-left: 34px; font-size: 12.5px; color: var(--fg-3); }
+  .nav a.on { background: var(--canvas); color: var(--fg-1); box-shadow: var(--shadow-sm); }
+  .nav svg { width: 16px; height: 16px; flex: none; }
+  .main { display: flex; flex-direction: column; min-width: 0; background: var(--canvas); }
+  .topbar { height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--border); flex: none; }
+  .agents { color: var(--fg-3); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+  .agents i { width: 6px; height: 6px; border-radius: 9px; background: var(--success); }
+  .search { margin-left: auto; display: flex; align-items: center; gap: 8px; width: 220px; height: 30px; padding: 0 8px; border-radius: 7px; box-shadow: var(--shadow-sm); color: var(--fg-3); }
+  .kbd { margin-left: auto; font: 500 10.5px var(--mono); padding: 1px 5px; border-radius: 4px; box-shadow: var(--shadow-sm); }
+  .iconbtn { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; border: 0; background: transparent; color: var(--fg-2); }
+  .iconbtn:hover { background: var(--surface-1); color: var(--fg-1); }
+  .iconbtn svg { width: 16px; height: 16px; }
+
+  /* ---------- header ---------- */
+  .head { padding: 16px 22px 12px; display: flex; flex-direction: column; gap: 12px; flex: none; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .head h1 { font-size: 23px; line-height: 1.2; letter-spacing: -0.022em; font-weight: 600; color: var(--fg-1); margin: 0; }
+  .head .sub { color: var(--fg-3); font-size: 12.5px; margin-left: 4px; }
+  .seg { margin-left: auto; display: inline-flex; padding: 2px; border-radius: 8px; background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--border-subtle); }
+  .seg button { border: 0; background: transparent; height: 26px; padding: 0 12px; border-radius: 6px; font-size: 12.5px; font-weight: 500; color: var(--fg-3); }
+  .seg button[aria-pressed="true"] { background: var(--canvas); color: var(--fg-1); box-shadow: var(--shadow-sm); }
+  .pill { height: 28px; display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 99px; border: 0; background: var(--canvas); box-shadow: var(--shadow-sm); color: var(--fg-2); font-size: 12.5px; font-weight: 500; }
+  .pill:hover { color: var(--fg-1); box-shadow: 0 0 0 1px var(--border-strong); }
+  select.pill { appearance: none; padding-right: 26px; background-image: linear-gradient(45deg, transparent 50%, var(--fg-3) 50%), linear-gradient(135deg, var(--fg-3) 50%, transparent 50%); background-position: calc(100% - 13px) 12px, calc(100% - 9px) 12px; background-size: 4px 4px; background-repeat: no-repeat; }
+  .pill.on { background: var(--accent-tint); color: var(--accent-tint-fg); box-shadow: none; }
+  .pill.crit.on { background: color-mix(in srgb, var(--crit) 14%, var(--canvas)); color: var(--crit); }
+  .pill .swatch { width: 8px; height: 8px; border-radius: 9px; background: currentColor; opacity: 0.85; }
+  .find { margin-left: auto; display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border-radius: 99px; box-shadow: var(--shadow-sm); width: 250px; color: var(--fg-3); }
+  .find input { border: 0; outline: 0; background: transparent; width: 100%; font-size: 12.5px; color: var(--fg-1); }
+  .find svg { width: 14px; height: 14px; flex: none; }
+
+  .kpis { display: flex; gap: 10px; }
+  .kpi { display: flex; align-items: baseline; gap: 7px; padding: 8px 14px 9px; border-radius: 10px; background: var(--surface-muted); box-shadow: inset 0 0 0 1px var(--border-subtle); }
+  .kpi b { font-size: 18px; line-height: 1; color: var(--fg-1); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .kpi span { color: var(--fg-3); font-size: 12px; }
+  .kpi i { width: 7px; height: 7px; border-radius: 9px; align-self: center; }
+  .scope { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 6px 0 12px; border-radius: 99px; background: var(--accent-tint); color: var(--accent-tint-fg); font-weight: 500; align-self: center; }
+  .scope button { border: 0; background: transparent; color: inherit; width: 20px; height: 20px; border-radius: 99px; display: grid; place-items: center; }
+  .scope button:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+  /* ---------- stage ---------- */
+  .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: radial-gradient(circle, var(--dots) 1px, transparent 1.4px) 0 0 / 24px 24px, var(--stage); border-top: 1px solid var(--border); cursor: grab; }
+  .stage.panning { cursor: grabbing; }
+  .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .world svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+
+  .lane-h { position: absolute; display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12px; color: var(--fg-3); }
+  .lane-h b { color: var(--fg-1); font-weight: 600; font-size: 12.5px; }
+  .lane-h .ms { padding: 1px 7px; border-radius: 99px; background: var(--canvas); box-shadow: var(--shadow-sm); font-size: 11px; font-weight: 500; color: var(--fg-2); }
+  .lane-h .arrow { opacity: 0.5; }
+
+  .wire { fill: none; stroke: var(--wire); stroke-width: 1.5; stroke-linecap: round; transition: opacity 200ms var(--ease-out), stroke 200ms; }
+  .wire.met { stroke-dasharray: 2 4; }
+  .wire.dim { opacity: 0.18; }
+  .wire.hot { stroke: var(--wire-hot); stroke-width: 2; stroke-dasharray: 7 5; animation: flow 0.9s linear infinite; }
+  .wire.crit { stroke: var(--crit); stroke-width: 2.25; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--crit) 45%, transparent)); }
+  @keyframes flow { to { stroke-dashoffset: -12; } }
+
+  .node { position: absolute; width: 260px; height: 60px; padding: 10px 12px 9px 14px; border-radius: 12px; background: var(--canvas); box-shadow: var(--shadow-card); display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; user-select: none;
+    transition: opacity 200ms var(--ease-out), box-shadow 200ms var(--ease-out), transform 200ms var(--ease-out); }
+  .node:hover { box-shadow: var(--shadow-lift); transform: translateY(-1px); z-index: 2; }
+  .node.dim { opacity: 0.28; }
+  .node.hot { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent), var(--shadow-card); }
+  .node.sel { box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px color-mix(in srgb, var(--accent) 16%, transparent), var(--shadow-lift); z-index: 3; }
+  .node.crit:not(.sel) { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--crit) 70%, transparent), var(--shadow-card); }
+  .node.found { animation: found 1.1s var(--ease-out) 2; }
+  @keyframes found { 40% { box-shadow: 0 0 0 2px var(--accent), 0 0 0 12px color-mix(in srgb, var(--accent) 14%, transparent), var(--shadow-lift); } }
+  .node::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--rail, transparent); }
+  .node.k-can { --rail: var(--success); } .node.k-wip { --rail: var(--warning); } .node.k-review { --rail: var(--purple); } .node.k-block { --rail: var(--danger); }
+  .node.k-done { opacity: 0.62; } .node.k-done .t { text-decoration: line-through; text-decoration-color: var(--border-strong); color: var(--fg-3); }
+  .port { position: absolute; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 9px; background: var(--canvas); box-shadow: 0 0 0 1.5px var(--wire); }
+  .port.in { left: -4.5px; } .port.out { right: -4.5px; }
+  .node.hot .port, .node.sel .port { box-shadow: 0 0 0 1.5px var(--accent); }
+  .n1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .t { color: var(--fg-1); font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .n2 { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--fg-3); }
+  .key { font: 500 10.5px var(--mono); color: var(--fg-3); }
+  .state { font-weight: 500; }
+  .state.can { color: var(--success); } .state.wip { color: var(--warning); } .state.review { color: var(--purple); } .state.block { color: var(--danger); }
+  .n2 .end { margin-left: auto; display: flex; align-items: center; gap: 7px; }
+  .ring { width: 12px; height: 12px; border-radius: 99px; flex: none; border: 1.6px solid var(--c); }
+  .ring.s-backlog { --c: var(--fg-3); border-style: dashed; }
+  .ring.s-ready { --c: var(--fg-2); }
+  .ring.s-in_progress { --c: var(--warning); background: conic-gradient(var(--c) 0 50%, transparent 0); background-clip: content-box; padding: 1.5px; }
+  .ring.s-in_review { --c: var(--purple); background: conic-gradient(var(--c) 0 75%, transparent 0); background-clip: content-box; padding: 1.5px; }
+  .ring.s-done { --c: var(--success); background: var(--c); box-shadow: inset 0 0 0 2px var(--canvas); }
+  .ring.s-canceled { --c: var(--fg-3); background: var(--surface-2); }
+  .bars { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 10px; }
+  .bars i { width: 2.5px; border-radius: 1px; background: var(--border-strong); }
+  .bars i:nth-child(1) { height: 4px; } .bars i:nth-child(2) { height: 7px; } .bars i:nth-child(3) { height: 10px; }
+  .bars.p-low i:nth-child(1), .bars.p-medium i:nth-child(-n+2), .bars.p-high i { background: var(--fg-2); }
+  .urgent { width: 12px; height: 12px; border-radius: 3px; background: var(--danger); color: #fff; font: 700 9px/12px var(--font); text-align: center; }
+  .av { width: 18px; height: 18px; border-radius: 99px; display: grid; place-items: center; font: 600 8.5px var(--font); color: #fff; }
+  .cn { position: absolute; top: -9px; right: 12px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--crit); color: #fff; font: 600 10.5px/18px var(--font); text-align: center; box-shadow: 0 0 0 2px var(--stage); }
+
+  /* ---------- floating ---------- */
+  .zoom { position: absolute; right: 16px; bottom: 16px; display: flex; align-items: center; background: var(--canvas); border-radius: 99px; box-shadow: var(--shadow-card); padding: 3px; }
+  .zoom button { border: 0; background: transparent; height: 28px; min-width: 28px; border-radius: 99px; color: var(--fg-2); font-size: 13px; font-weight: 500; padding: 0 8px; }
+  .zoom button:hover { background: var(--surface-1); color: var(--fg-1); }
+  .zoom .pct { min-width: 50px; font-size: 12px; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+  .zoom .div { width: 1px; height: 16px; background: var(--border); margin: 0 2px; }
+  .panel-open .zoom { right: 396px; }
+  .hint { position: absolute; left: 16px; bottom: 16px; color: var(--fg-3); font-size: 11.5px; display: flex; gap: 14px; background: var(--canvas); border-radius: 99px; box-shadow: var(--shadow-card); padding: 7px 14px; }
+  .hint kbd { font: 500 10.5px var(--mono); padding: 1px 5px; border-radius: 4px; background: var(--canvas); box-shadow: var(--shadow-sm); margin-right: 4px; }
+  .empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; text-align: center; }
+  .empty b { display: block; color: var(--fg-1); font-size: 14px; margin-bottom: 4px; }
+
+  /* ---------- sheet ---------- */
+  .sheet { position: absolute; right: 12px; top: 12px; bottom: 12px; width: 368px; background: var(--canvas); border-radius: 14px; box-shadow: var(--shadow-pop); display: flex; flex-direction: column; animation: sheet-in 240ms var(--ease-out); cursor: default; overflow: hidden; }
+  @keyframes sheet-in { from { transform: translateX(14px); opacity: 0; } }
+  .sheet header { padding: 16px 18px 14px; }
+  .sheet .top { display: flex; align-items: center; gap: 8px; color: var(--fg-3); font-size: 12px; }
+  .sheet h2 { margin: 8px 0 12px; color: var(--fg-1); font-size: 17px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 99px; background: var(--surface-1); color: var(--fg-2); font-size: 11.5px; font-weight: 500; }
+  .tag.can { background: var(--green-bg); color: var(--green-fg); } .tag.block { background: var(--red-bg); color: var(--red-fg); } .tag.you { background: var(--amber-bg); color: var(--amber-fg); }
+  .sheet .acts { display: flex; gap: 8px; padding: 0 18px 14px; border-bottom: 1px solid var(--border-subtle); }
+  .btn { height: 30px; padding: 0 12px; border-radius: 8px; border: 0; font-size: 12.5px; font-weight: 500; box-shadow: var(--shadow-sm); background: var(--canvas); color: var(--fg-1); }
+  .btn:hover { background: var(--surface-1); }
+  .btn.primary { background: var(--accent); color: #fff; box-shadow: none; }
+  [data-theme="dark"] .btn.primary { color: #151514; }
+  .btn.primary:hover { background: var(--accent-hover); }
+  .sheet .body { overflow: auto; padding: 16px 18px 20px; }
+  .sheet h3 { margin: 0 0 10px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-3); font-weight: 600; }
+  .chain { list-style: none; margin: 0; padding: 0; position: relative; }
+  .chain::before { content: ""; position: absolute; left: 11px; top: 12px; bottom: 12px; width: 1.5px; background: var(--border); }
+  .step-h { position: relative; padding: 10px 0 4px 30px; font-size: 11px; color: var(--fg-3); font-weight: 500; }
+  .step-h::before { content: ""; position: absolute; left: 7px; top: 15px; width: 10px; height: 1.5px; background: var(--border); }
+  .chain li button { position: relative; width: 100%; display: flex; align-items: center; gap: 9px; border: 0; background: transparent; text-align: left; padding: 5px 8px 5px 30px; border-radius: 8px; }
+  .chain li button:hover { background: var(--surface-1); }
+  .chain li .ring { position: absolute; left: 5px; background-color: var(--canvas); }
+  .chain li .tt { color: var(--fg-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .chain li.me button { background: var(--accent-tint); }
+  .chain li.me .tt { color: var(--accent-tint-fg); font-weight: 600; }
+  .muted { color: var(--fg-3); margin: 0; }
+  .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--fg-1); color: var(--canvas); border-radius: 99px; padding: 8px 16px; font-size: 12.5px; animation: fade 200ms var(--ease-out); z-index: 9; }
+  @keyframes fade { from { opacity: 0; } }
+
+  .ribbon { position: fixed; left: 12px; bottom: 12px; z-index: 8; font: 600 10.5px var(--font); color: var(--accent-tint-fg); background: var(--accent-tint); border-radius: 99px; padding: 3px 9px; border: 0; }
+  .notes { position: fixed; left: 12px; bottom: 40px; z-index: 8; width: 380px; background: var(--canvas); box-shadow: var(--shadow-pop); border-radius: 12px; padding: 14px 16px; font-size: 12.5px; }
+  .notes h4 { margin: 0 0 6px; color: var(--fg-1); font-size: 13.5px; }
+  .notes ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+  .notes b { color: var(--fg-1); }
+  @media (prefers-reduced-motion: reduce) { .wire.hot { animation: none; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="switcher"><span class="tile">KI</span><span id="pname">Kioku</span></div>
+    <nav class="nav" aria-label="Project">
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 7v7M12 7v4M16 7v9"/></svg>Board</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>List</a>
+      <a href="#" class="on" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="6" r="2.2"/><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="12" r="2.2"/><path d="M7.2 6c5 0 4.6 6 9.6 6M7.2 18c5 0 4.6-6 9.6-6"/></svg>Graph</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></svg>Milestones</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/></svg>QA</a>
+      <a href="#" class="sub">Release gate</a><a href="#" class="sub">Atlas</a><a href="#" class="sub">Cases</a><a href="#" class="sub">Journeys</a><a href="#" class="sub">Runs</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg>Inbox</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Docs</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18M5 21h14M6 7l-3 7a4 4 0 0 0 6 0zM18 7l-3 7a4 4 0 0 0 6 0zM6 7h12"/></svg>Decisions</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Settings</a>
+    </nav>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <span class="agents"><i></i>4 agents connected</span>
+      <div class="search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search or jump to…<span class="kbd">Ctrl K</span></div>
+      <button class="iconbtn" title="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button>
+      <button class="iconbtn" id="theme" title="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    </header>
+
+    <div class="head">
+      <div class="row">
+        <h1>Graph</h1><span class="sub">What has to happen before what</span>
+        <div class="seg" role="group" aria-label="Which tasks"><button id="v-left" aria-pressed="true">Work left</button><button id="v-all" aria-pressed="false">Everything</button></div>
+      </div>
+      <div class="row">
+        <select class="pill" id="f-milestone" aria-label="Milestone"></select>
+        <select class="pill" id="f-assignee" aria-label="Assignee"></select>
+        <button class="pill crit" id="t-crit" aria-pressed="false" title="The longest chain of unfinished tasks: it sets the fewest steps left"><span class="swatch"></span>Critical path</button>
+        <label class="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="find" list="keys" placeholder="Find a task" autocomplete="off" /><span class="kbd">/</span></label>
+        <datalist id="keys"></datalist>
+      </div>
+      <div class="kpis" id="kpis"></div>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="world" id="world"><div id="lanes"></div><svg id="wires"><g id="wire-g"></g></svg><div id="nodes"></div></div>
+      <div class="hint"><span><kbd>Click</kbd>trace a chain</span><span><kbd>Esc</kbd>clear</span><span><kbd>F</kbd>fit</span></div>
+      <div class="zoom"><button id="z-out" title="Zoom out">−</button><button class="pct" id="z-pct" title="Actual size">100%</button><button id="z-in" title="Zoom in">+</button><span class="div"></span><button id="z-fit" title="Fit (F)">Fit</button></div>
+      <div class="empty" id="empty" hidden><div><b>Nothing to draw</b><span id="empty-why"></span></div></div>
+      <aside class="sheet" id="sheet" hidden></aside>
+    </div>
+  </div>
+</div>
+<button class="ribbon" id="ribbon">Prototype · notes</button>
+<div class="notes" id="notes" hidden>
+  <h4>What to review</h4>
+  <ul>
+    <li><b>Data:</b> a read-only snapshot of the live Kioku board.</li>
+    <li><b>Chains:</b> tasks that depend on each other are grouped into separate chains, biggest first, so unrelated work never tangles. Inside a chain, work flows left to right.</li>
+    <li><b>Work left</b> hides finished tasks (they no longer hold anything up). <b>Everything</b> shows them, faded.</li>
+    <li><b>Left rail</b> on a card: green = can start now, amber = in progress, purple = in review, red = blocked. No rail = waiting on something.</li>
+    <li><b>Hover</b> previews a task's chain; <b>click</b> pins it and opens the side panel with every step before and after it.</li>
+    <li>A link already implied by a longer chain (A → B → C makes A → C redundant) is not drawn.</li>
+  </ul>
+</div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  const D = window.GRAPH_DATA;
+  const $ = (s) => document.querySelector(s);
+  const W = 260, H = 60, GX = 72, GY = 14, LANE_GAP = 64, LANE_HEAD = 34;
+  const DONE = (s) => s === "done" || s === "canceled";
+  const PRI = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 };
+  const STATUS = { backlog: "Backlog", ready: "Ready", in_progress: "In progress", in_review: "In review", done: "Done", canceled: "Canceled" };
+  const keyOf = (t) => `${D.prefix}-${t.n}`;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const push = (m, k, v) => (m.get(k) ?? m.set(k, []).get(k)).push(v);
+
+  const byId = new Map(D.tasks.map((t) => [t.id, t]));
+  const msName = new Map(D.milestones.map((m) => [m.id, m.name]));
+  const msPos = new Map(D.milestones.map((m) => [m.id, m.position]));
+  const depsOf = new Map(), usersOf = new Map();
+  for (const e of D.deps) { push(depsOf, e.a, e.b); push(usersOf, e.b, e.a); }
+  const linked = D.tasks.filter((t) => depsOf.has(t.id) || usersOf.has(t.id));
+  const waitingOn = (t) => (depsOf.get(t.id) ?? []).filter((id) => !DONE(byId.get(id).s));
+  const kind = (t) => DONE(t.s) ? "done" : t.b ? "block" : t.s === "in_progress" ? "wip" : t.s === "in_review" ? "review" : waitingOn(t).length ? "wait" : "can";
+
+  const state = { left: true, crit: false, milestone: "all", assignee: "all", sel: null, hover: null, k: 1, tx: 0, ty: 0 };
+
+  $("#pname").textContent = D.name;
+  $("#f-milestone").innerHTML = `<option value="all">All milestones</option>` + D.milestones.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("") + `<option value="none">No milestone</option>`;
+  const people = [...new Set(D.tasks.map((t) => t.a).filter(Boolean))].sort();
+  $("#f-assignee").innerHTML = `<option value="all">Everyone</option>` + people.map((a) => `<option>${esc(a)}</option>`).join("") + `<option value="none">Unassigned</option>`;
+  $("#keys").innerHTML = linked.map((t) => `<option value="${keyOf(t)}">${esc(t.title)}</option>`).join("");
+
+  function reach(start, next, ids) {
+    const seen = new Set(), stack = [start];
+    while (stack.length) for (const n of next.get(stack.pop()) ?? []) if (ids.has(n) && !seen.has(n)) { seen.add(n); stack.push(n); }
+    return seen;
+  }
+
+  // ---------- layout: separate chains (connected groups), each laid out left to right ----------
+  let G;
+  function build() {
+    const pool = linked.filter((t) => (!state.left || !DONE(t.s))
+      && (state.milestone === "all" || String(t.m ?? "none") === state.milestone)
+      && (state.assignee === "all" || (t.a ?? "none") === state.assignee));
+    let ids = new Set(pool.map((t) => t.id));
+    const edges = D.deps.filter((e) => ids.has(e.a) && ids.has(e.b)).map((e) => ({ from: e.b, to: e.a }));
+    const touched = new Set(edges.flatMap((e) => [e.from, e.to]));
+    const loose = ids.size - touched.size;
+    ids = touched;
+    const inE = new Map(), outE = new Map();
+    for (const e of edges) { push(inE, e.to, e.from); push(outE, e.from, e.to); }
+
+    // topological order + layer = longest path from the start
+    const indeg = new Map([...ids].map((id) => [id, (inE.get(id) ?? []).length]));
+    const order = [], q = [...ids].filter((id) => !indeg.get(id));
+    while (q.length) { const v = q.shift(); order.push(v); for (const w of outE.get(v) ?? []) { indeg.set(w, indeg.get(w) - 1); if (!indeg.get(w)) q.push(w); } }
+    for (const id of ids) if (!order.includes(id)) order.push(id);
+    const layer = new Map();
+    for (const v of order) layer.set(v, Math.max(0, ...(inE.get(v) ?? []).map((u) => (layer.get(u) ?? 0) + 1)));
+
+    // links implied by a longer chain aren't drawn
+    const anc = new Map();
+    for (const v of order) { const s = new Set(); for (const u of inE.get(v) ?? []) { s.add(u); for (const a of anc.get(u) ?? []) s.add(a); } anc.set(v, s); }
+    const wires = edges.filter((e) => !(inE.get(e.to) ?? []).some((w) => w !== e.from && anc.get(w)?.has(e.from)));
+
+    // connected groups ("chains")
+    const comp = new Map(); let nc = 0;
+    for (const v of order) if (!comp.has(v)) { const stack = [v]; comp.set(v, nc); while (stack.length) { const x = stack.pop(); for (const y of [...(inE.get(x) ?? []), ...(outE.get(x) ?? [])]) if (!comp.has(y)) { comp.set(y, nc); stack.push(y); } } nc++; }
+    const groups = Array.from({ length: nc }, () => []);
+    for (const v of order) groups[comp.get(v)].push(v);
+    groups.sort((a, b) => b.length - a.length || Math.min(...a.map((v) => byId.get(v).n)) - Math.min(...b.map((v) => byId.get(v).n)));
+
+    // critical path: longest chain overall
+    const dist = new Map(), prev = new Map();
+    for (const v of order) { let best = 0, p = null; for (const u of inE.get(v) ?? []) if (dist.get(u) > best) { best = dist.get(u); p = u; } dist.set(v, best + 1); prev.set(v, p); }
+    let end = null; for (const v of order) if (end == null || dist.get(v) > dist.get(end)) end = v;
+    const crit = []; for (let v = end; v != null; v = prev.get(v)) crit.unshift(v);
+
+    // place each group: columns by layer, rows ordered by barycenter sweeps
+    const pos = new Map(), lanes = [];
+    let y = 0, width = 0;
+    // small chains (2-3 tasks) are packed side by side so they don't each take a full row
+    const rowsOfSmall = [];
+    for (const g of groups) {
+      const base = Math.min(...g.map((v) => layer.get(v)));
+      const cols = new Map();
+      for (const v of g) push(cols, layer.get(v) - base, v);
+      const nCols = Math.max(...cols.keys()) + 1;
+      for (const c of cols.values()) c.sort((a, b) => PRI[byId.get(a).p] - PRI[byId.get(b).p] || byId.get(a).n - byId.get(b).n);
+      const local = new Map();
+      const place = () => { for (const [c, list] of cols) list.forEach((v, i) => local.set(v, { x: c * (W + GX), y: i * (H + GY) })); };
+      place();
+      for (let pass = 0; pass < 8; pass++) {
+        const nb = pass % 2 ? outE : inE;
+        for (const list of cols.values()) {
+          const sc = new Map(list.map((v, i) => { const ys = (nb.get(v) ?? []).map((u) => local.get(u).y); return [v, ys.length ? ys.reduce((a, b) => a + b) / ys.length : local.get(v).y + i * 0.01]; }));
+          list.sort((a, b) => sc.get(a) - sc.get(b));
+        }
+        place();
+      }
+      // centre each column on the tallest one, so the chain reads as one balanced shape
+      const tallest = Math.max(...[...cols.values()].map((l) => l.length));
+      for (const list of cols.values()) { const off = ((tallest - list.length) * (H + GY)) / 2; for (const v of list) local.get(v).y += off; }
+      const minY = Math.min(...g.map((v) => local.get(v).y));
+      const h = Math.max(...g.map((v) => local.get(v).y)) - minY + H;
+      const w = nCols * (W + GX) - GX;
+      const ms = [...new Set(g.map((v) => byId.get(v).m).filter((m) => m != null))].sort((a, b) => msPos.get(a) - msPos.get(b));
+      const item = { g, local, minY, h, w, ms, ready: g.filter((v) => kind(byId.get(v)) === "can").length };
+      if (g.length <= 3) rowsOfSmall.push(item); else {
+        lanes.push({ x: 0, y, w, item }); for (const v of g) pos.set(v, { x: local.get(v).x, y: y + LANE_HEAD + local.get(v).y - minY });
+        y += LANE_HEAD + h + LANE_GAP; width = Math.max(width, w);
+      }
+    }
+    if (rowsOfSmall.length) {
+      const maxW = Math.max(width, 3 * (W + GX) * 2);
+      let x = 0, rowH = 0, top = y;
+      const head = { x: 0, y: top, w: maxW, small: rowsOfSmall.length, tasks: rowsOfSmall.reduce((a, s) => a + s.g.length, 0) };
+      lanes.push({ ...head, item: null });
+      top += LANE_HEAD;
+      for (const s of rowsOfSmall) {
+        if (x > 0 && x + s.w > maxW) { x = 0; top += rowH + GY * 2; rowH = 0; }
+        for (const v of s.g) pos.set(v, { x: x + s.local.get(v).x, y: top + s.local.get(v).y - s.minY });
+        x += s.w + GX * 1.4; rowH = Math.max(rowH, s.h);
+      }
+      y = top + rowH; width = Math.max(width, maxW);
+    }
+    G = { ids, order, pos, wires, inE, outE, crit, critSet: new Set(crit), lanes, loose, chains: groups.length, width, height: y };
+  }
+
+  // ---------- render ----------
+  const palette = ["#4b5bd6", "#25754b", "#c64e78", "#8763c6", "#205c58", "#c48a1e", "#3b82c4", "#79364e"];
+  const avColor = (s) => palette[[...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % palette.length];
+  const pri = (p) => p === "urgent" ? `<span class="urgent" title="Urgent">!</span>` : p === "none" ? "" : `<span class="bars p-${p}" title="${p} priority"><i></i><i></i><i></i></span>`;
+  const stateText = (t) => {
+    const k = kind(t), w = waitingOn(t).length;
+    return k === "can" ? `<span class="state can">Can start</span>` : k === "wip" ? `<span class="state wip">In progress</span>` : k === "review" ? `<span class="state review">In review</span>`
+      : k === "block" ? `<span class="state block">Blocked</span>` : k === "done" ? `<span class="state">${STATUS[t.s]}</span>` : `<span class="state">Waiting on ${w}</span>`;
+  };
+  const wirePath = (a, b) => { const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2, dx = Math.max(30, (x2 - x1) * 0.55); return `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`; };
+
+  function render() {
+    build();
+    $("#lanes").innerHTML = G.lanes.map((l) => {
+      if (!l.item) return `<div class="lane-h" style="left:${l.x}px;top:${l.y}px"><b>Short chains</b><span>${l.small} chains · ${l.tasks} tasks</span></div>`;
+      const it = l.item;
+      const ms = it.ms.map((m) => `<span class="ms">${esc(msName.get(m))}</span>`).join(`<span class="arrow">→</span>`);
+      return `<div class="lane-h" style="left:${l.x}px;top:${l.y}px"><b>${it.g.length} tasks</b>${ms}${it.ready ? `<span>· ${it.ready} can start</span>` : ""}</div>`;
+    }).join("");
+    $("#wire-g").innerHTML = G.wires.map((e, i) => `<path class="wire${DONE(byId.get(e.from).s) ? " met" : ""}" data-i="${i}" d="${wirePath(G.pos.get(e.from), G.pos.get(e.to))}"/>`).join("");
+    $("#nodes").innerHTML = G.order.map((id) => {
+      const t = byId.get(id), p = G.pos.get(id);
+      return `<div class="node k-${kind(t)}" data-id="${id}" style="left:${p.x}px;top:${p.y}px" tabindex="0" role="button" title="${esc(t.title)}">
+        ${(G.inE.get(id) ?? []).length ? `<span class="port in"></span>` : ""}${(G.outE.get(id) ?? []).length ? `<span class="port out"></span>` : ""}
+        <div class="n1"><i class="ring s-${t.s}"></i><span class="t">${esc(t.title)}</span></div>
+        <div class="n2"><span class="key">${keyOf(t)}</span>${stateText(t)}<span class="end">${t.m ? `<span>${esc(msName.get(t.m))}</span>` : ""}${pri(t.p)}${t.a ? `<span class="av" style="background:${avColor(t.a)}" title="${esc(t.a)}">${esc(t.a.slice(0, 2).toUpperCase())}</span>` : ""}</span></div>
+      </div>`;
+    }).join("");
+    $("#empty").hidden = G.ids.size > 0;
+    $("#empty-why").textContent = G.loose ? `${G.loose} tasks match, but none of them depend on each other.` : "No task with dependencies matches these filters.";
+    kpis();
+    paint();
+  }
+
+  function kpis() {
+    const open = [...G.ids].map((id) => byId.get(id)).filter((t) => !DONE(t.s));
+    const can = open.filter((t) => kind(t) === "can").length, wip = open.filter((t) => t.s === "in_progress" || t.s === "in_review").length;
+    const critLen = G.crit.filter((id) => !DONE(byId.get(id).s)).length;
+    $("#kpis").innerHTML = `
+      <div class="kpi"><b>${G.ids.size}</b><span>tasks in ${G.chains} ${G.chains === 1 ? "chain" : "chains"}</span></div>
+      <div class="kpi"><i style="background:var(--success)"></i><b>${can}</b><span>can start now</span></div>
+      <div class="kpi"><i style="background:var(--warning)"></i><b>${wip}</b><span>in progress or review</span></div>
+      <div class="kpi"><i style="background:var(--crit)"></i><b>${critLen}</b><span>steps on the longest chain</span></div>
+      ${G.loose ? `<div class="kpi"><b>${G.loose}</b><span>more with no dependencies</span></div>` : ""}`;
+  }
+
+  /** Highlight the chain of the pinned (or hovered) task, or the critical path. */
+  function paint() {
+    const focus = state.sel ?? state.hover;
+    const on = focus != null && G.ids.has(focus);
+    const up = on ? reach(focus, G.inE, G.ids) : null, down = on ? reach(focus, G.outE, G.ids) : null;
+    const inChain = (id) => !on || id === focus || up.has(id) || down.has(id);
+    const critIdx = new Map(G.crit.map((id, i) => [id, i]));
+    const showCrit = state.crit && !on;
+    document.querySelectorAll(".node").forEach((n) => {
+      const id = Number(n.dataset.id);
+      n.classList.toggle("sel", id === state.sel);
+      n.classList.toggle("hot", on && id !== focus && inChain(id));
+      n.classList.toggle("dim", (on && !inChain(id)) || (showCrit && !critIdx.has(id)));
+      n.classList.toggle("crit", showCrit && critIdx.has(id));
+      n.querySelector(".cn")?.remove();
+      if (showCrit && critIdx.has(id)) n.insertAdjacentHTML("beforeend", `<span class="cn">${critIdx.get(id) + 1}</span>`);
+    });
+    document.querySelectorAll(".wire").forEach((p) => {
+      const e = G.wires[Number(p.dataset.i)];
+      const hot = on && ((up.has(e.from) && (e.to === focus || up.has(e.to))) || ((e.from === focus || down.has(e.from)) && down.has(e.to)));
+      const crit = showCrit && critIdx.has(e.from) && critIdx.get(e.to) === critIdx.get(e.from) + 1;
+      p.classList.toggle("hot", hot);
+      p.classList.toggle("crit", crit);
+      p.classList.toggle("dim", (on && !hot) || (showCrit && !crit));
+      if (hot || crit) p.parentNode.appendChild(p);
+    });
+  }
+
+  // ---------- side panel ----------
+  function levels(start, next) { // tasks grouped by how many steps away they are
+    const out = []; let frontier = [start]; const seen = new Set([start]);
+    while (frontier.length) { const nx = []; for (const v of frontier) for (const u of next.get(v) ?? []) if (!seen.has(u)) { seen.add(u); nx.push(u); } if (nx.length) out.push(nx); frontier = nx; }
+    return out;
+  }
+  const row = (id, me = false) => { const t = byId.get(id); return `<li class="${me ? "me" : ""}"><button data-go="${id}"><i class="ring s-${t.s}"></i><span class="key">${keyOf(t)}</span><span class="tt">${esc(t.title)}</span></button></li>`; };
+  function open(id) {
+    state.sel = id;
+    $("#stage").classList.toggle("panel-open", id != null);
+    const sheet = $("#sheet");
+    if (id == null) { sheet.hidden = true; paint(); return; }
+    const t = byId.get(id);
+    const unfinished = (m) => { const r = new Map(); for (const [k, v] of m) r.set(k, v.filter((x) => !DONE(byId.get(x).s))); return r; };
+    const deps = state.left ? unfinished(depsOf) : depsOf, users = state.left ? unfinished(usersOf) : usersOf;
+    const before = levels(id, deps).reverse(), after = levels(id, users);
+    const n = (a) => a.reduce((s, l) => s + l.length, 0);
+    const lvl = (list, i, total, dir) => `<div class="step-h">${dir === "b" ? `${total - i} ${total - i === 1 ? "step" : "steps"} before` : `${i + 1} ${i ? "steps" : "step"} after`}</div>${list.sort((a, b) => byId.get(a).n - byId.get(b).n).map((x) => row(x)).join("")}`;
+    const k = kind(t);
+    sheet.hidden = false;
+    sheet.innerHTML = `
+      <header>
+        <div class="top"><i class="ring s-${t.s}"></i><span class="key">${keyOf(t)}</span><span>${STATUS[t.s]}</span><button class="iconbtn" id="x" style="margin-left:auto" title="Close (Esc)">✕</button></div>
+        <h2>${esc(t.title)}</h2>
+        <div class="tags">
+          ${k === "can" ? `<span class="tag can">Can start now</span>` : ""}${k === "wait" ? `<span class="tag">Waiting on ${waitingOn(t).length}</span>` : ""}
+          ${t.b ? `<span class="tag block" title="${esc(t.b)}">Blocked</span>` : ""}${t.w ? `<span class="tag you">Waiting on you</span>` : ""}
+          <span class="tag">${pri(t.p)}${t.p === "none" ? "No priority" : t.p[0].toUpperCase() + t.p.slice(1)}</span>
+          ${t.m ? `<span class="tag">${esc(msName.get(t.m))}</span>` : ""}
+          <span class="tag">${t.a ? esc(t.a) : "Unassigned"}</span>
+        </div>
+      </header>
+      <div class="acts"><button class="btn primary" id="b-open">Open task</button><button class="btn" id="b-fit">Zoom to chain</button></div>
+      <div class="body">
+        <h3>Its chain · ${n(before)} before, ${n(after)} after</h3>
+        <ul class="chain">
+          ${before.map((l, i) => lvl(l, i, before.length, "b")).join("")}
+          <div class="step-h">This task</div>${row(id, true)}
+          ${after.map((l, i) => lvl(l, i, after.length, "a")).join("")}
+        </ul>
+        ${!n(before) && !n(after) ? `<p class="muted">Nothing ${state.left ? "unfinished " : ""}comes before or after it.</p>` : ""}
+      </div>`;
+    $("#x").onclick = () => open(null);
+    $("#b-open").onclick = () => toast(`In the app this opens ${keyOf(t)} in the task sheet`);
+    $("#b-fit").onclick = () => zoomTo([id, ...reach(id, G.inE, G.ids), ...reach(id, G.outE, G.ids)]);
+    sheet.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => goTo(Number(b.dataset.go))));
+    paint();
+  }
+  function goTo(id) {
+    if (!G.ids.has(id)) { state.milestone = "all"; state.assignee = "all"; $("#f-milestone").value = "all"; $("#f-assignee").value = "all"; if (DONE(byId.get(id).s)) setLeft(false); render(); }
+    open(id); centerOn(id);
+    const el = document.querySelector(`.node[data-id="${id}"]`); el?.classList.remove("found"); void el?.offsetWidth; el?.classList.add("found");
+  }
+  let tt; function toast(m) { document.querySelector(".toast")?.remove(); const d = document.createElement("div"); d.className = "toast"; d.textContent = m; document.body.appendChild(d); clearTimeout(tt); tt = setTimeout(() => d.remove(), 2600); }
+
+  // ---------- pan / zoom ----------
+  const stage = $("#stage"), world = $("#world");
+  const apply = (anim = false) => { world.style.transition = anim ? "transform 420ms cubic-bezier(0.23, 1, 0.32, 1)" : "none"; world.style.transform = `translate(${state.tx}px,${state.ty}px) scale(${state.k})`; $("#z-pct").textContent = `${Math.round(state.k * 100)}%`; };
+  const freeW = () => stage.clientWidth - (state.sel != null ? 392 : 0);
+  function zoomAt(k, cx, cy, anim) { k = Math.min(1.5, Math.max(0.15, k)); state.tx = cx - ((cx - state.tx) * k) / state.k; state.ty = cy - ((cy - state.ty) * k) / state.k; state.k = k; apply(anim); }
+  function frame(x0, y0, x1, y1, maxK = 1) {
+    const w = x1 - x0, h = y1 - y0, fw = freeW(), fh = stage.clientHeight;
+    state.k = Math.max(0.15, Math.min(maxK, (fw - 96) / w, (fh - 96) / h));
+    state.tx = (fw - w * state.k) / 2 - x0 * state.k; state.ty = Math.max(40, (fh - h * state.k) / 2) - y0 * state.k; apply(true);
+  }
+  /** Fit everything; `readable` instead starts at the top left at a size where cards are legible. */
+  function fit(readable = false) {
+    if (!G.ids.size) return;
+    const k = Math.min(1, (freeW() - 96) / G.width, (stage.clientHeight - 96) / G.height);
+    if (readable && k < 0.62) { state.k = 0.8; state.tx = 44; state.ty = 36; apply(true); } else frame(0, -LANE_HEAD, G.width, G.height);
+  }
+  function zoomTo(ids) { const ps = ids.map((i) => G.pos.get(i)).filter(Boolean); frame(Math.min(...ps.map((p) => p.x)), Math.min(...ps.map((p) => p.y)), Math.max(...ps.map((p) => p.x)) + W, Math.max(...ps.map((p) => p.y)) + H, 1); }
+  function centerOn(id) { const p = G.pos.get(id); if (!p) return; state.k = Math.max(state.k, 0.8); state.tx = freeW() / 2 - (p.x + W / 2) * state.k; state.ty = stage.clientHeight / 2 - (p.y + H / 2) * state.k; apply(true); }
+
+  let drag = null, moved = false;
+  stage.addEventListener("pointerdown", (e) => { if (e.target.closest(".sheet,.zoom")) return; drag = { x: e.clientX, y: e.clientY, tx: state.tx, ty: state.ty }; moved = false; });
+  window.addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) { moved = true; stage.classList.add("panning"); } state.tx = drag.tx + dx; state.ty = drag.ty + dy; apply(); });
+  window.addEventListener("pointerup", () => { drag = null; stage.classList.remove("panning"); });
+  stage.addEventListener("wheel", (e) => {
+    if (e.target.closest(".sheet")) return; e.preventDefault();
+    const r = stage.getBoundingClientRect();
+    if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) > 40 && !e.deltaX) zoomAt(state.k * Math.exp(-e.deltaY * 0.0016), e.clientX - r.left, e.clientY - r.top);
+    else { state.tx -= e.deltaX; state.ty -= e.deltaY; apply(); }
+  }, { passive: false });
+  stage.addEventListener("click", (e) => { if (moved) return; const n = e.target.closest(".node"); if (n) open(Number(n.dataset.id) === state.sel ? null : Number(n.dataset.id)); else if (!e.target.closest(".sheet,.zoom")) open(null); });
+  stage.addEventListener("mouseover", (e) => { const n = e.target.closest(".node"); const id = n ? Number(n.dataset.id) : null; if (id !== state.hover) { state.hover = id; if (state.sel == null) paint(); } });
+  stage.addEventListener("keydown", (e) => { const n = e.target.closest(".node"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(Number(n.dataset.id)); } });
+  $("#z-in").onclick = () => zoomAt(state.k * 1.25, freeW() / 2, stage.clientHeight / 2, true);
+  $("#z-out").onclick = () => zoomAt(state.k / 1.25, freeW() / 2, stage.clientHeight / 2, true);
+  $("#z-pct").onclick = () => zoomAt(1, freeW() / 2, stage.clientHeight / 2, true);
+  $("#z-fit").onclick = () => fit();
+
+  // ---------- controls ----------
+  function setLeft(v) { state.left = v; $("#v-left").setAttribute("aria-pressed", String(v)); $("#v-all").setAttribute("aria-pressed", String(!v)); }
+  $("#v-left").onclick = () => { setLeft(true); open(null); render(); fit(true); };
+  $("#v-all").onclick = () => { setLeft(false); open(null); render(); fit(true); };
+  $("#t-crit").onclick = (e) => { state.crit = !state.crit; e.currentTarget.classList.toggle("on", state.crit); e.currentTarget.setAttribute("aria-pressed", String(state.crit)); open(null); if (state.crit) zoomTo(G.crit); };
+  $("#f-milestone").onchange = (e) => { state.milestone = e.target.value; open(null); render(); fit(true); };
+  $("#f-assignee").onchange = (e) => { state.assignee = e.target.value; open(null); render(); fit(true); };
+  $("#find").addEventListener("change", (e) => {
+    const v = e.target.value.trim().toLowerCase(); if (!v) return;
+    const t = linked.find((x) => keyOf(x).toLowerCase() === v) ?? linked.find((x) => x.title.toLowerCase().includes(v));
+    if (t) goTo(t.id); else toast(`No task in a chain matches “${e.target.value}”`);
+    e.target.value = ""; e.target.blur();
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.target.matches("input, select")) { if (e.key === "Escape") e.target.blur(); return; }
+    if (e.key === "Escape") { if (state.sel != null) open(null); else if (state.crit) $("#t-crit").click(); }
+    if (e.key === "f" || e.key === "F") fit();
+    if (e.key === "/") { e.preventDefault(); $("#find").focus(); }
+  });
+  $("#theme").onclick = () => { const d = document.documentElement; d.dataset.theme = d.dataset.theme === "dark" ? "light" : "dark"; };
+  $("#ribbon").onclick = () => ($("#notes").hidden = !$("#notes").hidden);
+
+  render();
+  fit(true);
+})();
+</script>
+</body>
+</html>

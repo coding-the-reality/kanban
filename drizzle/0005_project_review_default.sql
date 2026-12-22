@@ -1,0 +1,1 @@
+ALTER TABLE `project` ADD `default_review_required` integer DEFAULT true NOT NULL;

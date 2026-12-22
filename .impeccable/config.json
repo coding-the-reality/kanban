@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/components/graph/graph.module.css"
+        ],
+        "createdAt": "2026-12-09T12:47:06.548Z",
+        "reason": "agent decision: 3px status rail on graph cards is from the graph-view prototype the user approved; it encodes task state (can start/in progress/review/blocked)"
+      },
+      {
+        "rule": "undersized-ui-text",
+        "value": "*",
+        "files": [
+          "prototypes/graph-view/index.html"
+        ],
+        "createdAt": "2026-12-09T12:47:06.741Z",
+        "reason": "agent decision: throwaway design prototype, not shipped or deployed"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "prototypes/graph-view/index.html"
+        ],
+        "createdAt": "2026-12-09T12:47:06.896Z",
+        "reason": "agent decision: throwaway design prototype, not shipped or deployed"
+      }
+    ]
+  }
+}

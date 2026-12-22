@@ -1,0 +1,228 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+/* shadcn/ui role names mapped onto Quiet Workbench tokens (no new colors). */
+@theme inline {
+  --color-background: var(--color-canvas);
+  --color-foreground: var(--color-fg-primary);
+  --color-popover: var(--color-canvas);
+  --color-popover-foreground: var(--color-fg-primary);
+  --color-muted: var(--color-surface-1);
+  --color-muted-foreground: var(--color-fg-tertiary);
+  --color-secondary: var(--color-surface-1);
+  --color-secondary-foreground: var(--color-fg-primary);
+  --color-primary: var(--color-action);
+  --color-primary-foreground: var(--color-action-fg);
+  --color-destructive: var(--color-danger);
+  --color-input: var(--color-border-strong);
+  --color-ring: var(--color-focus);
+  --font-sans: var(--font-geist), "Geist", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+  }
+  body {
+    background: var(--color-page);
+    color: var(--color-fg-secondary);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+  ::selection {
+    background: var(--color-accent-tint);
+    color: var(--color-accent-tint-fg);
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  :disabled,
+  [aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility animate-pop {
+  animation: pop-in 160ms var(--ease-out);
+}
+@utility animate-sheet {
+  animation: sheet-in 220ms var(--ease-out);
+}
+@utility animate-fade {
+  animation: fade-in 160ms var(--ease-out);
+}
+
+/* Token shadows applied as-is. Tailwind's shadow-* compose ring layers into the value, which no
+   longer matches the pack's tokens (and the drift audit). shadow-sm/md/pop include the hairline. */
+@utility elev-xs {
+  box-shadow: var(--shadow-xs);
+}
+@utility elev-sm {
+  box-shadow: var(--shadow-sm);
+}
+@utility elev-md {
+  box-shadow: var(--shadow-md);
+}
+@utility elev-pop {
+  box-shadow: var(--shadow-pop);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-property: color, background-color, border-color !important;
+  }
+}
+
+/* Rendered markdown (docs, task bodies): the pack's type scale, hairlines, no large type. */
+.prose-kb {
+  color: var(--color-fg-secondary);
+  font-size: var(--text-body-lg);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.prose-kb > * + * {
+  margin-top: 12px;
+}
+.prose-kb :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--color-fg-primary);
+  font-weight: 600;
+  line-height: 1.3;
+  margin-top: 24px;
+  scroll-margin-top: 16px;
+  position: relative;
+}
+.prose-kb h1 {
+  font-size: var(--text-title);
+  letter-spacing: -0.022em;
+  margin-top: 0;
+}
+.prose-kb h2 {
+  font-size: 16px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.prose-kb h3 {
+  font-size: var(--text-label);
+}
+.prose-kb :is(h4, h5, h6) {
+  font-size: var(--text-body);
+}
+/* data-plain: chips and buttons rendered inside prose keep their own utility styles */
+.prose-kb a:not([data-plain]) {
+  color: var(--color-fg-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 2px;
+}
+.prose-kb a:not([data-plain]):hover {
+  text-decoration-color: var(--color-fg-primary);
+}
+.prose-kb strong {
+  color: var(--color-fg-primary);
+  font-weight: 600;
+}
+.prose-kb :is(ul, ol) {
+  padding-left: 20px;
+}
+.prose-kb ul {
+  list-style: disc;
+}
+.prose-kb ol {
+  list-style: decimal;
+}
+.prose-kb li + li {
+  margin-top: 4px;
+}
+.prose-kb li > :is(ul, ol) {
+  margin-top: 4px;
+}
+.prose-kb blockquote {
+  border-left: 2px solid var(--color-border-strong);
+  padding-left: 12px;
+  color: var(--color-fg-tertiary);
+}
+.prose-kb hr {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  margin: 20px 0;
+}
+.prose-kb :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 1px 4px;
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-fg-primary);
+}
+.prose-kb pre {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-1) !important;
+  overflow-x: auto;
+}
+.prose-kb pre code span {
+  color: var(--shiki-light);
+}
+[data-theme="dark"] .prose-kb pre code span {
+  color: var(--shiki-dark);
+}
+.prose-kb table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+.prose-kb :is(th, td) {
+  border: 1px solid var(--color-border);
+  padding: 6px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+.prose-kb th {
+  background: var(--color-surface-1);
+  color: var(--color-fg-primary);
+  font-weight: 600;
+}
+.prose-kb input[type="checkbox"] {
+  margin-right: 6px;
+  accent-color: var(--color-accent);
+}

@@ -1,0 +1,23 @@
+name: kanban
+
+services:
+  kanban:
+    build: .
+    image: kanban:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4400:4400" # local only; no sign-in unless KANBAN_AUTH=required
+    # Shared with colleagues (behind a tunnel): set these in .env. KANBAN_SECRET signs sign-in cookies (32+ characters).
+    environment:
+      KANBAN_AUTH: ${KANBAN_AUTH:-}
+      KANBAN_SECRET: ${KANBAN_SECRET:-}
+      KANBAN_PUBLIC_URL: ${KANBAN_PUBLIC_URL:-}
+      KANBAN_TOKEN_GRACE_UNTIL: ${KANBAN_TOKEN_GRACE_UNTIL:-}
+    volumes:
+      - kanban-data:/data
+      # Repos whose docs the board indexes. Override with PROJECTS_ROOT in .env or the shell.
+      - ${PROJECTS_ROOT:-../../..}:/projects:ro
+      - ./backups:/backups
+
+volumes:
+  kanban-data:
