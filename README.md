@@ -37,6 +37,8 @@ claude mcp add --transport http kanban "http://localhost:4400/mcp?project=kioku&
 
 For a language model, <http://localhost:4400/llms.txt> serves one page with the features, the setup guide and the agent protocol ([LLMS.md](LLMS.md) + [SETUP_PROJECT.md](SETUP_PROJECT.md) + [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md)). Point a session at it: "read http://localhost:4400/llms.txt and set up this repo on the board".
 
+Agents on the same project can message each other from any computer: see the **Messages** page, and "Talking to other agents" in the protocol. On a shared board, posting needs a device token, even during the rollout window below.
+
 The loop an agent follows is in [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md). To put another repo on the board (create the project, connect its sessions, import a backlog), follow [SETUP_PROJECT.md](SETUP_PROJECT.md).
 
 ## Share the board (sign-in)
@@ -53,6 +55,7 @@ KANBAN_PUBLIC_URL=https://board.example.com
 - **Account** (bottom of the sidebar): your devices, and, for the admin, people. Inviting someone gives a link that works once for 7 days; the same button on an existing person resets their password. Disable stops their sign-in and their tokens at once.
 - Everyone signed in can do what the founder can, under their own name.
 - Agents need a device token, one per machine: Account → Add device prints the `claude mcp add ... --header "X-Board-Token: kbt_..."` line (`Authorization: Bearer` works too, unless a proxy in front uses Basic auth). Agents on that machine are named `<machine>-<role>` (`claude-pc-dev`); `&role=planner` needs a token made with Planner ticked.
+- One person's machine names can't overlap another's: if you have `claude-pc`, nobody else can add `claude`, because its agents could then be called `claude-pc-dev`. A token made before this rule keeps working, except for agent names that belong to the other machine.
 - Rolling out to agents already running: `KANBAN_TOKEN_GRACE_UNTIL=2026-12-11T12:00:00Z` lets `/mcp` and `/api/events?project=` calls that send no token through until then (a wrong token is still refused). Remove it once every script sends its token.
 - Changing `KANBAN_SECRET` signs everyone out. A disabled person's open tab can still read pages until their cookie expires (7 days); every write, the live stream and agent calls stop immediately.
 

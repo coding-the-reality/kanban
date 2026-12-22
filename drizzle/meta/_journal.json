@@ -71,6 +71,13 @@
       "when": 1796821978806,
       "tag": "0009_users_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797960691917,
+      "tag": "0010_messages",
+      "breakpoints": true
     }
   ]
 }

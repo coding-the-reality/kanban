@@ -3,9 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Check, ChevronDown, FileText, Hand, Inbox as InboxIcon, ListChecks, Undo2 } from "lucide-react";
-import { answerAction, markRepliesSeenAction, releaseAction, reviewAction, updateTaskAction } from "@/app/actions";
-import type { Inbox, InboxCard, InboxProject, InboxQuestion, InboxReply } from "@/server/services/inbox";
+import { Check, ChevronDown, FileText, Hand, Inbox as InboxIcon, ListChecks, MessagesSquare, Undo2 } from "lucide-react";
+import { answerAction, markRepliesSeenAction, markThreadReadAction, releaseAction, replyMessageAction, reviewAction, updateTaskAction } from "@/app/actions";
+import type { Inbox, InboxCard, InboxMessage, InboxProject, InboxQuestion, InboxReply } from "@/server/services/inbox";
 import { Textarea } from "@/components/form";
 import { Avatar, Badge, Button, EmptyState, absTime, relTime } from "@/components/kb";
 import { Markdown } from "@/components/markdown";
@@ -189,6 +189,68 @@ function ReplyRow({ r, showProject }: { r: InboxReply; showProject: boolean }) {
   );
 }
 
+const WHY: Record<InboxMessage["reason"], string | null> = { for_you: null, unanswered: "Nobody has answered for over 4 hours", limit: "Agents are stopped until a person replies" };
+
+function MessageRow({ m, showProject }: { m: InboxMessage; showProject: boolean }) {
+  const { run } = useAction();
+  const [body, setBody] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const submit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!body.trim() || busy) return;
+    setBusy(true);
+    const ok = await run(() => replyMessageAction(m.project.slug, m.thread, body), `Reply posted in ${m.thread}`);
+    setBusy(false);
+    if (ok !== undefined) setBody("");
+  };
+  return (
+    <li className={row}>
+      <RowHead project={m.project} title={m.title} at={m.at} showProject={showProject} />
+      {WHY[m.reason] && (
+        <p>
+          <Badge tone="warning">{WHY[m.reason]}</Badge>
+        </p>
+      )}
+      <div className="flex gap-2.5">
+        <Avatar name={m.from} size={22} />
+        <Markdown className="min-w-0 flex-1 text-body [&_p]:text-body">{m.body}</Markdown>
+      </div>
+      <form onSubmit={submit} className="flex items-end gap-2">
+        <Textarea
+          aria-label={`Reply in ${m.thread}`}
+          placeholder="Your reply…"
+          className="min-h-[36px]"
+          rows={1}
+          maxLength={4000}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+        />
+        <Button type="submit" disabled={!body.trim()} busy={busy}>
+          Reply
+        </Button>
+      </form>
+      <div className="flex justify-end gap-2">
+        <Link href={`/p/${m.project.slug}/messages?thread=${m.thread}`} className="inline-flex h-[30px] items-center gap-1.5 rounded-sm px-3 text-body-medium text-fg-secondary transition-colors duration-[140ms] hover:bg-surface-1 hover:text-fg-primary">
+          <MessagesSquare className="size-3.5" strokeWidth={1.5} />
+          Open {m.thread}
+        </Link>
+        {m.reason === "for_you" && (
+          <Button onClick={() => run(() => markThreadReadAction(m.project.slug, m.thread))}>
+            <Check strokeWidth={1.5} />
+            Mark read
+          </Button>
+        )}
+      </div>
+    </li>
+  );
+}
+
 function ProjectFilter({ projects, filter }: { projects: FilterProject[]; filter: string | null }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -237,12 +299,17 @@ export function InboxView({ box, projects, filter }: { box: Inbox; projects: Fil
       <div className="flex max-w-[860px] flex-col gap-6 px-6 pt-2 pb-8">
         {box.count === 0 && (
           <EmptyState icon={InboxIcon} title="Nothing waiting on you">
-            Questions from agents, tasks to review, blocked work, stale leases and replies on your doc comments show up here{filter ? " for this project" : " for every project"}.
+            Questions from agents, tasks to review, blocked work, stale leases, messages for you and replies on your doc comments show up here{filter ? " for this project" : " for every project"}.
           </EmptyState>
         )}
         <Group title="Questions" count={box.questions.length}>
           {box.questions.map((q) => (
             <QuestionRow key={q.id} q={q} showProject={showProject} />
+          ))}
+        </Group>
+        <Group title="Messages" count={box.messages.length}>
+          {box.messages.map((m) => (
+            <MessageRow key={`${m.project.slug}/${m.thread}`} m={m} showProject={showProject} />
           ))}
         </Group>
         <Group title="In review" count={box.inReview.length}>

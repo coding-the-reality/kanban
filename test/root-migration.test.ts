@@ -48,7 +48,7 @@ it("0003 moves stored paths under the wider projects root", () => {
   const { lastInsertRowid } = old.$client
     .prepare("INSERT INTO project (slug, name, key_prefix, doc_roots, decision_source, created_at, updated_at) VALUES ('kioku', 'kioku', 'KIO', ?, ?, ?, ?)")
     .run(JSON.stringify(docRoots), JSON.stringify(decisionSource), now, now);
-  const p: Project = { id: Number(lastInsertRowid), slug: "kioku", name: "kioku", keyPrefix: "KIO", docRoots, decisionSource, decisionFailures: [], defaultLeaseMinutes: 30, defaultReviewRequired: true, archivedAt: null, createdAt: now, updatedAt: now };
+  const p: Project = { id: Number(lastInsertRowid), slug: "kioku", name: "kioku", keyPrefix: "KIO", docRoots, decisionSource, decisionFailures: [], defaultLeaseMinutes: 30, defaultReviewRequired: true, messagesPaused: false, archivedAt: null, createdAt: now, updatedAt: now };
   reindexProject(p);
   // raw for the same reason: the task service writes columns that later migrations add
   const task = old.$client.prepare("INSERT INTO task (project_id, number, title, rank, created_at, updated_at) VALUES (?, 1, 'Work', 'a0', ?, ?)").run(p.id, now, now);

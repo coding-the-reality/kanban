@@ -3,6 +3,8 @@ import { z } from "zod";
 import { ServiceError, type Scope } from "../services/core";
 import { listDocFeedback, readDoc, replyComment, setCommentStatus } from "../services/docs";
 import { recordRead } from "../services/qa-inventory";
+import { messageSummary, reminder, threadsOfTask } from "../services/messages";
+import { registerMessageTools } from "./message-tools";
 import { registerQaTools } from "./qa-tools";
 import { agentTaskPatch, createTaskInput, createTasks, listTasks, milestoneDef, planEdit, planTasks, taskFilter, updateTask } from "../services/tasks";
 import {
@@ -24,7 +26,7 @@ import {
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 
 /** Every tool is a thin adapter: call the service, return JSON, turn rule violations into tool errors. */
-function respond(fn: () => unknown): ToolResult {
+function answerWith(fn: () => unknown): ToolResult {
   try {
     const value = fn();
     return { content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 1) }] };
@@ -48,10 +50,27 @@ export interface Binding {
   planner?: boolean;
   /** `&lane=app`: claim_test and claim_verification give only that QA lane's cases. */
   lane?: string;
+  /** The person whose device token this connection sent; null without sign-in. */
+  owner?: string | null;
+  /** Sign-in is on, but this call came without a token (rollout window): no messages. */
+  anonymous?: boolean;
 }
 
 /** Registers the §7 tools bound to one project (rule 9): every call is scoped to `p`. */
 export function registerTools(server: McpServer, p: Scope, agent: string, binding: Binding = { excludeLabels: [] }): void {
+  /** A tool's own result first and unchanged; then, as a separate block, a line when messages wait for this agent. */
+  const respond = (fn: () => unknown): ToolResult => {
+    const r = answerWith(fn);
+    if (binding.anonymous) return r;
+    try {
+      const line = reminder(p, agent);
+      if (line) r.content.push({ type: "text", text: line });
+    } catch (e) {
+      console.error("[kanban] message reminder failed:", e); // never costs the agent its result
+    }
+    return r;
+  };
+
   const key = z.string().describe(`Task key, e.g. ${p.keyPrefix}-12`);
   const excludeLabel = z
     .union([z.string(), z.array(z.string())])
@@ -60,8 +79,8 @@ export function registerTools(server: McpServer, p: Scope, agent: string, bindin
 
   server.registerTool(
     "board_summary",
-    { description: `Project ${p.slug}: counts per status and per milestone (with each milestone's description), your current tasks, and your open questions.` },
-    async () => respond(() => boardSummary(p, agent)),
+    { description: `Project ${p.slug}: counts per status and per milestone (with each milestone's description), your current tasks, your open questions, and the messages waiting for you.` },
+    async () => respond(() => ({ ...boardSummary(p, agent), ...(binding.anonymous ? {} : { messages: messageSummary(p, agent) }) })),
   );
 
   server.registerTool(
@@ -76,10 +95,10 @@ export function registerTools(server: McpServer, p: Scope, agent: string, bindin
   server.registerTool(
     "get_task",
     {
-      description: "Full task: body, criteria, refs, dependencies, thread, plus `unread` review entries and answers (marked read when you hold the task).",
+      description: "Full task: body, criteria, refs, dependencies, thread, linked message threads, plus `unread` review entries and answers (marked read when you hold the task).",
       inputSchema: z.object({ key }),
     },
-    async ({ key: k }) => respond(() => forAgent(getTaskForAgent(p, k, agent))),
+    async ({ key: k }) => respond(() => ({ ...forAgent(getTaskForAgent(p, k, agent)), messageThreads: threadsOfTask(p, k).map((t) => ({ thread: t.thread, kind: t.kind, status: t.status })) })),
   );
 
   server.registerTool(
@@ -249,5 +268,6 @@ export function registerTools(server: McpServer, p: Scope, agent: string, bindin
     async ({ id, note }) => respond(() => setCommentStatus(p, id, "resolved", agent, note)),
   );
 
+  registerMessageTools(server, p, agent, respond, binding);
   registerQaTools(server, p, agent, respond, binding);
 }

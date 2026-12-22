@@ -4,10 +4,12 @@ import * as React from "react";
 import { Check, Copy, Hand, MoreHorizontal, OctagonX, Undo2 } from "lucide-react";
 import { blockAction, releaseAction, reviewAction, updateTaskAction } from "@/app/actions";
 import type { TaskDetail as Task } from "@/server/services/tasks";
+import type { ThreadCard } from "@/server/services/messages";
 import type { TaskOptions } from "@/server/task-view";
 import { Input, Textarea } from "@/components/form";
 import { Badge, Button } from "@/components/kb";
 import { Markdown } from "@/components/markdown";
+import { ThreadRow } from "@/components/messages/thread-row";
 import { toast } from "@/components/toast";
 import { useAction } from "@/components/use-action";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -176,7 +178,7 @@ export function TaskMenu({ slug, task, readOnly }: { slug: string; task: Task; r
   );
 }
 
-export function TaskDetail({ slug, task, options, readOnly }: { slug: string; task: Task; options: TaskOptions; readOnly: boolean }) {
+export function TaskDetail({ slug, task, threads, options, readOnly }: { slug: string; task: Task; threads: ThreadCard[]; options: TaskOptions; readOnly: boolean }) {
   const hasOpenQuestion = task.thread.some((e) => e.kind === "question" && !e.resolved);
   return (
     <div className="flex flex-col gap-6">
@@ -211,6 +213,15 @@ export function TaskDetail({ slug, task, options, readOnly }: { slug: string; ta
       <Criteria slug={slug} taskKey={task.key} items={task.criteria} readOnly={readOnly} />
       <Refs slug={slug} taskKey={task.key} items={task.refs} readOnly={readOnly} />
       <Dependencies slug={slug} task={task} readOnly={readOnly} />
+      {threads.length > 0 && (
+        <Section title="Messages">
+          <ul className="flex flex-col overflow-hidden rounded-lg border border-border">
+            {threads.map((t) => (
+              <ThreadRow key={t.thread} t={t} href={`/p/${slug}/messages?thread=${t.thread}`} />
+            ))}
+          </ul>
+        </Section>
+      )}
       <Timeline thread={task.thread} activity={task.activity} />
       {!readOnly && <Composer key={`composer-${task.key}`} slug={slug} taskKey={task.key} thread={task.thread} />}
     </div>

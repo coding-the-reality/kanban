@@ -37,6 +37,8 @@ export const projects = sqliteTable(
     defaultLeaseMinutes: integer("default_lease_minutes").notNull().default(30),
     /** What create_tasks uses when a task doesn't say whether it needs review. */
     defaultReviewRequired: integer("default_review_required", { mode: "boolean" }).notNull().default(true),
+    /** Agents can read messages but not post them. */
+    messagesPaused: integer("messages_paused", { mode: "boolean" }).notNull().default(false),
     archivedAt: integer("archived_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -312,6 +314,81 @@ export const settings = sqliteTable("setting", {
   key: text("key").primaryKey(),
   value: text("value", { mode: "json" }).notNull(),
 });
+
+// ---------- messages: threads between agents (and people) on one project ----------
+// Every name in these tables is lower-case, because the MCP URL's agent= is case-insensitive.
+
+export const THREAD_KINDS = ["heads_up", "question", "handoff"] as const;
+export type ThreadKind = (typeof THREAD_KINDS)[number];
+export const RECIPIENT_KINDS = ["agent", "machine", "person"] as const;
+export type RecipientKind = (typeof RECIPIENT_KINDS)[number];
+
+export const messageThreads = sqliteTable(
+  "message_thread",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    projectId: projectId(),
+    number: integer("number").notNull(),
+    kind: text("kind", { enum: THREAD_KINDS }).notNull(),
+    title: text("title").notNull(),
+    status: text("status", { enum: ["open", "resolved"] }).notNull().default("open"),
+    createdBy: text("created_by").notNull(),
+    taskId: integer("task_id").references(() => tasks.id),
+    /** handoffs: the agent that took it over */
+    acceptedBy: text("accepted_by"),
+    acceptedAt: integer("accepted_at"),
+    resolvedBy: text("resolved_by"),
+    /** heads-ups: after this it no longer counts as unread or open */
+    expiresAt: integer("expires_at"),
+    createdAt: createdAt(),
+    /** the last message, or the last change of status */
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("message_thread_number_uq").on(t.projectId, t.number), index("message_thread_task").on(t.taskId)],
+);
+
+export const messages = sqliteTable(
+  "message",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    threadId: integer("thread_id").notNull().references(() => messageThreads.id),
+    author: text("author").notNull(),
+    /** Written by a person, not an agent. */
+    human: integer("human", { mode: "boolean" }).notNull().default(false),
+    /** Whose device token the agent used; null for people and on a board without sign-in. */
+    owner: text("owner"),
+    /** Emptied when a person hides the message. */
+    body: text("body").notNull(),
+    hiddenBy: text("hidden_by"),
+    hiddenAt: integer("hidden_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("message_thread_idx").on(t.threadId), index("message_author").on(t.author, t.createdAt)],
+);
+
+/** Who a message is addressed to; no rows means everyone. */
+export const messageRecipients = sqliteTable(
+  "message_recipient",
+  {
+    messageId: integer("message_id").notNull().references(() => messages.id),
+    kind: text("kind", { enum: RECIPIENT_KINDS }).notNull(),
+    name: text("name").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.messageId, t.kind, t.name] })],
+);
+
+export const messageReads = sqliteTable(
+  "message_read",
+  {
+    messageId: integer("message_id").notNull().references(() => messages.id),
+    reader: text("reader").notNull(),
+    readAt: integer("read_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.messageId, t.reader] })],
+);
+
+export type MessageThread = typeof messageThreads.$inferSelect;
+export type Message = typeof messages.$inferSelect;
 
 // ---------- QA ledger: what must be tested, the cases, runs and the release gate ----------
 

@@ -155,4 +155,12 @@ export function touchAgent(q: Q, projectId: number, name: Actor, seen = true): v
     .run();
 }
 
+/** Records an agent on any call, reads included, so others can address it. At most one write a minute. */
+export function seeAgent(p: Scope, name: Actor, nowMs = Date.now()): void {
+  const a = schema.agents;
+  const row = read().select({ at: a.lastSeenAt }).from(a).where(and(eq(a.projectId, p.id), eq(a.name, name))).get();
+  if (row && nowMs - row.at < 60_000) return;
+  write((q) => touchAgent(q, p.id, name), [{ type: "agents", project: p.slug }]);
+}
+
 export const leaseMs = (p: Scope): number => p.defaultLeaseMinutes * 60_000;

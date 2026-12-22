@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull, notInArray } from "drizzle-orm";
 import { docCommentReplies, docComments, tasks, threadEntries, type Project } from "../db/schema";
-import { humanNames, read } from "./core";
+import { FOUNDER, humanNames, read, type Actor } from "./core";
+import { inboxThreads, type InboxThread } from "./messages";
 import { listProjects } from "./projects";
 import { listTasks, taskKey, type TaskCard } from "./tasks";
 
@@ -35,18 +36,23 @@ export interface InboxReply {
   createdAt: number;
 }
 
+export interface InboxMessage extends InboxThread {
+  project: InboxProject;
+}
+
 export interface Inbox {
   questions: InboxQuestion[];
   inReview: InboxCard[];
   blocked: InboxCard[];
   stale: InboxCard[];
   replies: InboxReply[];
+  messages: InboxMessage[];
   count: number;
   /** Waiting items per project slug, for the project switcher. */
   counts: Record<string, number>;
 }
 
-function projectInbox(p: Project): Omit<Inbox, "count" | "counts"> {
+function projectInbox(p: Project, viewer: Actor): Omit<Inbox, "count" | "counts"> {
   const q = read();
   const project = { slug: p.slug, name: p.name };
   const questions = q
@@ -81,14 +87,15 @@ function projectInbox(p: Project): Omit<Inbox, "count" | "counts"> {
     blocked: cards.filter((c) => c.blockedReason != null && c.status !== "done" && c.status !== "canceled"),
     stale: cards.filter((c) => c.stale),
     replies,
+    messages: inboxThreads(p, viewer, q).map((m) => ({ ...m, project })),
   };
 }
 
-const size = (i: Omit<Inbox, "count" | "counts">) => i.questions.length + i.inReview.length + i.blocked.length + i.stale.length + i.replies.length;
+const size = (i: Omit<Inbox, "count" | "counts">) => i.questions.length + i.inReview.length + i.blocked.length + i.stale.length + i.replies.length + i.messages.length;
 
-/** The founder's queue across unarchived projects, or one project. `count` drives the tab title. */
-export function inbox(projectSlug?: string): Inbox {
-  const all = listProjects().map((p) => ({ p, box: projectInbox(p) }));
+/** The queue across unarchived projects, or one project; only `messages` depends on who looks. `count` drives the tab title. */
+export function inbox(projectSlug?: string, viewer: Actor = FOUNDER): Inbox {
+  const all = listProjects().map((p) => ({ p, box: projectInbox(p, viewer) }));
   const counts = Object.fromEntries(all.map(({ p, box }) => [p.slug, size(box)]));
   const shown = projectSlug ? all.filter(({ p }) => p.slug === projectSlug) : all;
   const merged: Omit<Inbox, "count" | "counts"> = {
@@ -97,6 +104,7 @@ export function inbox(projectSlug?: string): Inbox {
     blocked: shown.flatMap((x) => x.box.blocked),
     stale: shown.flatMap((x) => x.box.stale),
     replies: shown.flatMap((x) => x.box.replies).sort((a, b) => a.createdAt - b.createdAt),
+    messages: shown.flatMap((x) => x.box.messages).sort((a, b) => a.at - b.at),
   };
   return { ...merged, count: size(merged), counts };
 }

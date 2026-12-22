@@ -110,3 +110,48 @@ test("create a milestone with a description; agents read it in board_summary", a
   const summary = await mcp(request, "board_summary", {});
   expect(summary.byMilestone).toContainEqual({ milestone: "E2E milestone", description: "Goal: ship it.\n\nDemo: **it still works**.", total: 1, done: 0 });
 });
+
+test("an agent's message appears live, is answered, and the agent is reminded", async ({ page, request }) => {
+  await open(page, "/p/kioku/messages");
+  const { thread } = await mcp(request, "post_message", { kind: "question", title: "Date format?", body: "Which **format** does the export use?" });
+  // live: no reload between the post and the row
+  await page.getByRole("link", { name: /Date format\?/ }).click({ timeout: 5_000 });
+  await expect(page.getByRole("dialog").getByText("Which format does the export use?")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Resolve" })).not.toBeFocused();
+  const reply = page.getByLabel(`Reply in ${thread}`);
+  await reply.fill("ISO 8601.");
+  await reply.press("Control+Enter");
+  await expect(page.getByRole("list", { name: "Messages" }).getByText("ISO 8601.")).toBeVisible();
+
+  const { forYou } = await mcp(request, "read_messages", {});
+  expect(forYou.map((m: { body: string }) => m.body)).toEqual(["ISO 8601."]);
+
+  await page.getByRole("button", { name: "Hide message from founder" }).click();
+  await page.getByRole("button", { name: "Erase and hide" }).click();
+  await expect(page.getByText("Hidden by founder")).toBeVisible();
+  await page.getByRole("button", { name: "Resolve" }).click();
+  await expect(page.getByText("Resolved by founder. Reopen it to reply.")).toBeVisible();
+});
+
+test("a message to a person lands in the Inbox; a person can post and pause agents", async ({ page, request }) => {
+  const { thread } = await mcp(request, "post_message", { kind: "question", title: "For the founder", body: "Ship today?", to: ["founder"] });
+  await open(page, "/p/kioku/inbox");
+  await expect(page.getByText("Ship today?")).toBeVisible();
+  await page.getByLabel(`Reply in ${thread}`).fill("Yes.");
+  await page.getByLabel(`Reply in ${thread}`).press("Control+Enter");
+  await expect(page.getByText("Ship today?")).toBeHidden();
+
+  await open(page, "/p/kioku/messages");
+  await page.getByRole("button", { name: "New message" }).click();
+  await page.getByLabel("Title").fill("Freeze at 5");
+  await page.getByLabel("Message", { exact: true }).fill("No merges after 5.");
+  await page.getByRole("checkbox", { name: AGENT }).check();
+  await page.getByRole("button", { name: "Post message" }).click();
+  await expect(page.getByRole("link", { name: /Freeze at 5/ })).toBeVisible();
+  await mcp(request, "read_messages", {});
+
+  await page.getByRole("button", { name: "Pause agents" }).click();
+  await expect(page.getByText("Agents are paused")).toBeVisible();
+  await page.getByRole("button", { name: "Resume agents" }).click();
+  await expect(page.getByRole("button", { name: "Pause agents" })).toBeVisible();
+});

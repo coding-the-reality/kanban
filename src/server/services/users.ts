@@ -1,5 +1,5 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import { agents, devices, users, type User } from "../db/schema";
 import { FOUNDER, fail, isHuman, read, write, type Actor } from "./core";
 
@@ -136,15 +136,20 @@ export const MACHINE = /^[a-z0-9][a-z0-9-]{1,29}$/;
 
 const userId = (username: string) => read().select({ id: users.id }).from(users).where(eq(users.username, username)).get()?.id ?? fail("not_found", `No person called ${username}`);
 
-/** Mints a token for one machine; the caller shows it once. A machine name belongs to one person. */
+/** `claude` and `claude-pc`: agents of the second would also carry the first's prefix. */
+const overlaps = (a: string, b: string) => a === b || a.startsWith(`${b}-`) || b.startsWith(`${a}-`);
+
+/** Mints a token for one machine; the caller shows it once. A machine name, and the agent names under it, belong to one person. */
 export function addDevice(username: string, machine: string, planner = false): string {
   const name = machine.trim().toLowerCase();
   if (!MACHINE.test(name)) fail("invalid", "Name the machine in 2 to 30 lower-case letters, digits or -, e.g. claude-pc or rafi-laptop");
   const secret = token("kbt_");
   const id = userId(username);
   write((q) => {
-    const taken = q.select({ userId: devices.userId }).from(devices).where(and(eq(devices.label, name), isNull(devices.revokedAt))).all();
-    if (taken.some((d) => d.userId !== id)) fail("conflict", `"${name}" is someone else's machine`);
+    const theirs = q.select({ label: devices.label }).from(devices).where(and(ne(devices.userId, id), isNull(devices.revokedAt))).all();
+    const clash = theirs.find((d) => overlaps(d.label, name))?.label;
+    if (clash === name) fail("conflict", `"${name}" is someone else's machine`);
+    if (clash) fail("conflict", `"${name}" is too close to someone else's machine "${clash}": their agents' names would overlap`);
     q.insert(devices).values({ userId: id, label: name, planner, tokenHash: sha256(secret), prefix: secret.slice(0, 12) }).run();
   });
   return secret;
@@ -184,10 +189,22 @@ export function deviceOwner(secret: string, now = Date.now()): DeviceOwner | nul
 /**
  * Which agent names a token may use: `<machine>-...` (claude-pc-dev, claude-pc-review), so no agent
  * can pass for another machine's reviewer; never a person's name; planner only on a planner token.
+ * With a username it also refuses names under someone else's longer machine name (`claude` and
+ * `claude-pc`), which tokens made before addDevice checked for that can still have.
  */
-export function agentNameError(owner: Pick<DeviceOwner, "machine" | "planner">, agent: string, planner = false): string | null {
+export function agentNameError(owner: Pick<DeviceOwner, "machine" | "planner"> & { username?: string }, agent: string, planner = false): string | null {
   if (isHuman(agent)) return `"${agent}" is a person's name; pick an agent name`;
   if (!agent.startsWith(`${owner.machine}-`) || agent.length === owner.machine.length + 1) return `This token is for machine "${owner.machine}": name the agent ${owner.machine}-<role>, e.g. ${owner.machine}-dev`;
+  if (owner.username) {
+    const theirs = read()
+      .select({ label: devices.label })
+      .from(devices)
+      .innerJoin(users, eq(users.id, devices.userId))
+      .where(and(ne(users.username, owner.username), isNull(devices.revokedAt)))
+      .all()
+      .find((d) => d.label.length > owner.machine.length && agent.startsWith(`${d.label}-`));
+    if (theirs) return `"${agent}" is a name for someone else's machine "${theirs.label}"; pick another role name`;
+  }
   if (planner && !owner.planner) return "This token may not use role=planner; ask for a planner token (Account → Devices)";
   return null;
 }

@@ -32,7 +32,7 @@ export default async function TaskPage({ params }: PageProps<"/p/[slug]/t/[key]"
             <TaskMenu slug={slug} task={task} readOnly={readOnly} />
           </span>
         </nav>
-        <TaskDetail slug={slug} task={task} options={view.options} readOnly={readOnly} />
+        <TaskDetail slug={slug} task={task} threads={view.threads} options={view.options} readOnly={readOnly} />
       </div>
     </div>
   );

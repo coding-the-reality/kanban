@@ -55,6 +55,12 @@ const VERB: Record<string, string> = {
   "dependency.removed": "removed a dependency",
   "ref.added": "linked a doc",
   "ref.removed": "unlinked a doc",
+  "message.posted": "started a thread",
+  "message.replied": "replied",
+  "message.accepted": "accepted the handoff",
+  "message.resolved": "resolved the thread",
+  "message.reopened": "reopened the thread",
+  "message.hidden": "hid a message",
 };
 
 /** Task columns as the founder knows them (updateTask logs column names). */
@@ -67,13 +73,16 @@ function verb(r: RawNotice): string {
   }
   if (r.action === "status") return `moved to ${words(String(field(r.after, "status")))}`;
   if (r.action === "updated") return `changed ${Object.keys((r.after as object) ?? {}).map((k) => FIELD[k] ?? words(k)).join(", ")}`;
+  // the thread's key only: message text stays out of the activity log and everything built from it
+  if (r.action.startsWith("message.")) return `${VERB[r.action]} ${String(field(r.after, "thread"))}`;
   if (VERB[r.action]) return VERB[r.action]!;
   const subject = field(r.after, "case") ?? field(r.after, "name") ?? field(r.after, "path");
   return `${words(r.action)}${typeof subject === "string" ? ` ${subject}` : ""}`;
 }
 
-function hrefFor(slug: string, key: string | null, action: string): string {
+function hrefFor(slug: string, key: string | null, { action, after }: RawNotice): string {
   if (key) return `/p/${slug}/t/${key}`;
+  if (action.startsWith("message.")) return `/p/${slug}/messages?thread=${String(field(after, "thread"))}`;
   if (action.startsWith("qa.run") || action.startsWith("qa.result") || action.startsWith("qa.verify")) return `/p/${slug}/qa/runs`;
   if (action.startsWith("qa.case") || action.startsWith("qa.link")) return `/p/${slug}/qa/cases`;
   if (action.startsWith("qa.")) return `/p/${slug}/qa/gate`;
@@ -104,6 +113,6 @@ export function buildNotices(raw: RawNotice[]): Notice[] {
     const key = t ? `${p.prefix}-${t.number}` : null;
     const verbs = [...new Set(g.map(verb))];
     const body = t ? verbs.join("; ") : g.length > 1 ? `${words(first.action)} ×${g.length}` : verbs[0]!;
-    return [{ project: p.slug, projectName: p.name, key, actor: first.actor, title: t ? `${key} ${clip(t.title, 80)}` : p.name, body, href: hrefFor(p.slug, key, first.action), at: g.at(-1)!.at }];
+    return [{ project: p.slug, projectName: p.name, key, actor: first.actor, title: t ? `${key} ${clip(t.title, 80)}` : p.name, body, href: hrefFor(p.slug, key, first), at: g.at(-1)!.at }];
   });
 }

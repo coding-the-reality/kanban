@@ -50,7 +50,7 @@ export function TaskSheet({ slug, view, readOnly }: { slug: string; view: TaskVi
           </span>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-          {view.ok ? <TaskDetail slug={slug} task={view.task} options={view.options} readOnly={readOnly} /> : <ErrorState title={`Can't open ${key}`} message={view.error} />}
+          {view.ok ? <TaskDetail slug={slug} task={view.task} threads={view.threads} options={view.options} readOnly={readOnly} /> : <ErrorState title={`Can't open ${key}`} message={view.error} />}
         </div>
       </SheetContent>
     </Sheet>

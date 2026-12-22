@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Check, ChevronsUpDown, FileText, Flag, Inbox, KeyRound, ListTodo, Scale, Settings, ShieldCheck, SquareKanban, Workflow } from "lucide-react";
+import { Check, ChevronsUpDown, FileText, Flag, Inbox, KeyRound, ListTodo, MessagesSquare, Scale, Settings, ShieldCheck, SquareKanban, Workflow } from "lucide-react";
 import { Avatar } from "@/components/kb";
 import { useMe } from "./me";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -34,6 +34,7 @@ export const NAV: { href: string; label: string; icon: React.ElementType; childr
     ],
   },
   { href: "inbox", label: "Inbox", icon: Inbox },
+  { href: "messages", label: "Messages", icon: MessagesSquare },
   { href: "docs", label: "Docs", icon: FileText },
   { href: "decisions", label: "Decisions", icon: Scale },
   { href: "settings", label: "Settings", icon: Settings },

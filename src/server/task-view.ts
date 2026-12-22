@@ -1,6 +1,7 @@
 import type { Project } from "./db/schema";
 import { listAgents, listLabels, listMilestones } from "./services/catalog";
 import { ServiceError, humanNames } from "./services/core";
+import { threadsOfTask, type ThreadCard } from "./services/messages";
 import { getTask, type TaskDetail } from "./services/tasks";
 
 export interface TaskOptions {
@@ -9,7 +10,7 @@ export interface TaskOptions {
   assignees: string[];
 }
 
-export type TaskView = { ok: true; task: TaskDetail; options: TaskOptions } | { ok: false; key: string; error: string };
+export type TaskView = { ok: true; task: TaskDetail; threads: ThreadCard[]; options: TaskOptions } | { ok: false; key: string; error: string };
 
 /** Everything the task sheet and the full task page need, or the reason the key can't be shown. */
 export function loadTaskForSheet(project: Project, key: string): TaskView {
@@ -19,6 +20,7 @@ export function loadTaskForSheet(project: Project, key: string): TaskView {
     return {
       ok: true,
       task,
+      threads: threadsOfTask(project, key),
       options: {
         milestones: listMilestones(project).map((m) => ({ id: m.id, name: m.name })),
         labels: listLabels(project).map((l) => ({ id: l.id, name: l.name, color: l.color })),

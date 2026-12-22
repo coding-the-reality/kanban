@@ -48,7 +48,7 @@ export const projectInput = projectFields.extend({
 });
 
 // Built from the fields without defaults: zod 4 fills defaults inside .partial(), so a patch like { archived: true } would reset the rest.
-export const projectPatch = projectFields.omit({ slug: true }).partial().extend({ archived: z.boolean().optional() });
+export const projectPatch = projectFields.omit({ slug: true }).partial().extend({ archived: z.boolean().optional(), messagesPaused: z.boolean().optional() });
 
 export function listProjects(includeArchived = false, q: Q = read()): Project[] {
   return q

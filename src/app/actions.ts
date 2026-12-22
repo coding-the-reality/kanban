@@ -26,6 +26,7 @@ import {
   type FounderTaskPatch,
 } from "@/server/services/tasks";
 import { addNote, answer, block, release, review } from "@/server/services/workflow";
+import { hideMessage, markThreadRead, postInput, postMessage, reopenThread, replyMessage, resolveThread } from "@/server/services/messages";
 import { setCanary } from "@/server/services/qa-cases";
 import { closeRun, startRetest } from "@/server/services/qa-gate";
 import { decideWaivers, planQa, qaSettingsPatch, updateQaSettings } from "@/server/services/qa-inventory";
@@ -204,6 +205,42 @@ export async function updateLabelAction(slug: string, id: number, patch: z.input
 
 export async function backupNowAction() {
   return run((me) => ({ file: backupNow().split(/[\\/]/).at(-1)! }));
+}
+
+// ---------- messages ----------
+
+export async function postMessageAction(slug: string, input: z.input<typeof postInput>) {
+  return run((me) => postMessage(w(slug), input, me).thread);
+}
+
+export async function replyMessageAction(slug: string, thread: string, body: string) {
+  return run((me) => {
+    const p = w(slug);
+    const r = replyMessage(p, { thread, body }, me).thread;
+    markThreadRead(p, thread, me); // answering from the Inbox takes it off the Inbox
+    return r;
+  });
+}
+
+export async function resolveThreadAction(slug: string, thread: string) {
+  return run((me) => {
+    const p = w(slug);
+    const r = resolveThread(p, parse(keyArg, thread), undefined, me).thread;
+    markThreadRead(p, thread, me);
+    return r;
+  });
+}
+
+export async function reopenThreadAction(slug: string, thread: string) {
+  return run((me) => reopenThread(w(slug), parse(keyArg, thread), me).thread);
+}
+
+export async function hideMessageAction(slug: string, id: number) {
+  return run((me) => hideMessage(w(slug), parse(z.number().int().min(1), id), me).thread);
+}
+
+export async function markThreadReadAction(slug: string, thread: string) {
+  return run((me) => markThreadRead(w(slug), parse(keyArg, thread), me));
 }
 
 // ---------- QA ledger (services validate; these only shape the arguments) ----------

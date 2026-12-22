@@ -1,6 +1,6 @@
 import { createMcpHandler } from "mcp-handler";
 import { registerTools } from "@/server/mcp/tools";
-import { ServiceError, isHuman } from "@/server/services/core";
+import { ServiceError, isHuman, seeAgent } from "@/server/services/core";
 import { activeProject } from "@/server/services/projects";
 import { LANE_NAME } from "@/server/services/qa-runs";
 import { agentNameError, deviceOwner } from "@/server/services/users";
@@ -25,9 +25,10 @@ async function handler(req: Request): Promise<Response> {
   }
   const role = params.get("role")?.trim() ?? "";
   if (role && role !== "planner") return Response.json({ error: `Unknown role "${role}": the only role is planner` }, { status: 400 });
+  let owner: ReturnType<typeof deviceOwner> = null;
   if (authRequired()) {
     const token = presentedToken(req.headers);
-    const owner = token ? deviceOwner(token) : null;
+    owner = token ? deviceOwner(token) : null;
     // during the rollout window a call with no token at all still works as before
     if (!owner && (token || !tokenGrace())) return Response.json({ error: "Send a device token: X-Board-Token: kbt_... (Account > Devices on the board)" }, { status: 401 });
     const wrong = owner && agentNameError(owner, agent.toLowerCase(), role === "planner");
@@ -43,7 +44,8 @@ async function handler(req: Request): Promise<Response> {
   const lane = params.get("lane")?.trim() || undefined;
   if (lane && !LANE_NAME.test(lane)) return Response.json({ error: `&lane= takes a QA lane name (letters, digits, - or _), got "${lane}"` }, { status: 400 });
   const excludeLabels = params.getAll("exclude_label").flatMap((v) => v.split(",")).map((v) => v.trim()).filter(Boolean);
-  return createMcpHandler((server) => registerTools(server, project, agent, { excludeLabels, planner: role === "planner", lane }), { serverInfo: { name: "kanban", version: "0.1.0" } })(req);
+  seeAgent(project, agent);
+  return createMcpHandler((server) => registerTools(server, project, agent, { excludeLabels, planner: role === "planner", lane, owner: owner?.username ?? null, anonymous: authRequired() && !owner }), { serverInfo: { name: "kanban", version: "0.1.0" } })(req);
 }
 
 export { handler as GET, handler as POST, handler as DELETE };

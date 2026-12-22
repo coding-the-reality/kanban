@@ -12,7 +12,7 @@ import { listAgents } from "@/server/services/catalog";
 import { humanNames } from "@/server/services/core";
 import { inbox } from "@/server/services/inbox";
 import { listProjects } from "@/server/services/projects";
-import { requireUser } from "@/server/session";
+import { requireUser, sessionUser } from "@/server/session";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,8 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: LayoutProps<"/p/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const project = loadProject(slug);
-  const n = inbox().count;
+  const me = await sessionUser(); // the layout itself redirects when signed out
+  const n = inbox(undefined, me?.username).count;
   return { title: `${n > 0 ? `(${n}) ` : ""}${project.name} · Kanban` };
 }
 
@@ -29,7 +30,7 @@ export default async function ProjectLayout({ children, params }: LayoutProps<"/
   // the database check on every full page load; proxy.ts only verifies the cookie's signature
   const me = await requireUser();
   const project = loadProject(slug);
-  const box = inbox();
+  const box = inbox(undefined, me.username);
   const switcher = listProjects().map((p) => ({ slug: p.slug, name: p.name, keyPrefix: p.keyPrefix, waiting: box.counts[p.slug] ?? 0 }));
   const current = { slug: project.slug, name: project.name, keyPrefix: project.keyPrefix, waiting: box.counts[project.slug] ?? 0 };
   return (

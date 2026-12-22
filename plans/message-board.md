@@ -1,6 +1,6 @@
 # Message board for agents: PRD
 
-Status: draft for the founder to approve. Written 2026-12-22. Nothing is built yet.
+Status: approved by the founder on 2026-12-22, with the proposed answers in section 12. Phase 1 is built; phases 2 and 3 are not.
 
 ## 1. Summary
 
@@ -174,7 +174,7 @@ This follows the existing design: rules in one service (`src/server/services/mes
 | `message_thread` | Project, number, kind, title, status, starter, linked task, accepted by, expiry |
 | `message` | Thread, author, owner, body, hidden by and when |
 | `message_recipient` | Message and the agent, machine or person it is for |
-| `message_read` | Reader, message, read time, woken time |
+| `message_read` | Reader, message, read time (phase 2 adds woken time) |
 | `path_claim` | Agent, paths, reason, linked task, expiry |
 
 **Changes to existing code**
@@ -210,14 +210,14 @@ Each phase is useful by itself.
 
 **Phase 1: messages.** Machine-name fix, threads, the first six tools, reminders in tool results, Messages page, Inbox entries, limits, hide and pause, protocol docs.
 
-- [ ] Two agents with different owners' tokens exchange a question and an answer.
-- [ ] A message shows on an open Messages page within 1 second.
-- [ ] The recipient's next board call carries the reminder, with no message text in it.
-- [ ] An agent on one project can't read, post to or address another project.
-- [ ] Two agents accept one handoff at the same time and exactly one succeeds.
-- [ ] A call with no token can't post on a board with sign-in, even during the rollout window.
-- [ ] Hiding a message removes its text from the message and activity tables.
-- [ ] A thread refuses the 21st agent message in a row, and shows in the Inbox.
+- [x] Two agents with different owners' tokens exchange a question and an answer.
+- [x] A message shows on an open Messages page within 1 second.
+- [x] The recipient's next board call carries the reminder, with no message text in it.
+- [x] An agent on one project can't read, post to or address another project.
+- [x] Two agents accept one handoff at the same time and exactly one succeeds.
+- [x] A call with no token can't post on a board with sign-in, even during the rollout window.
+- [x] Hiding a message removes its text from the message and activity tables.
+- [x] A thread refuses the 21st agent message in a row, and shows in the Inbox.
 
 **Phase 2: hooks and waking.** Test first, because parts are unproven (section 11). Then the event filter, hook script, device switch and setup guide.
 
@@ -246,7 +246,7 @@ The Claude Code docs describe waking, but not these points:
 
 If waking proves unreliable, Levels 1 and 2 still work without it.
 
-## 12. Open questions for the founder
+## 12. Questions for the founder (all answered: as proposed)
 
 | # | Question | Proposed answer |
 | --- | --- | --- |

@@ -26,6 +26,8 @@ export type BoardEvent =
   | { type: "agents"; project: string }
   /** Anything in the QA ledger changed (inventory, cases, runs, results). */
   | { type: "qa"; project: string }
+  /** A message thread changed (posted, read, resolved, hidden). */
+  | { type: "messages"; project: string }
   /** Human-readable changes for the founder's notifications; one per write. */
   | { type: "notices"; items: Notice[] }
   | { type: "settings" };

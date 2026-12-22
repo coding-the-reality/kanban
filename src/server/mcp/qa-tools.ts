@@ -8,7 +8,7 @@ import { addItems, importRequirements, itemInput, planQa, qaSlice, sqaRequiremen
 import { claimTest, claimVerification, lanesInput, recordResult, recordVerification, releaseTest, resultInput, runInput, setQaLanes, startRun, verifyInput } from "../services/qa-runs";
 import type { Binding } from "./tools";
 
-type Respond = (fn: () => unknown) => { content: { type: "text"; text: string }[]; isError?: boolean };
+export type Respond = (fn: () => unknown) => { content: { type: "text"; text: string }[]; isError?: boolean };
 
 /** The QA ledger tools (see the QA section of AGENT_PROTOCOL.md). Canary cases never appear in anything an agent gets. */
 export function registerQaTools(server: McpServer, p: Scope, agent: string, respond: Respond, binding: Pick<Binding, "planner" | "lane"> = {}): void {
