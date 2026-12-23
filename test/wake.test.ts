@@ -145,8 +145,8 @@ describe("the hook script", () => {
     await new Promise((ok) => server.close(ok));
   });
 
-  function hook(mode: string, event: string, { session = "s1", token = "", url = `${base}/mcp?project=alpha&agent=laptop-dev` } = {}) {
-    const c = spawn("sh", [SCRIPT, mode], { env: { ...process.env, XDG_CACHE_HOME: home, KANBAN_MCP_URL: url, KANBAN_TOKEN: token } });
+  function hook(mode: string, event: string, { session = "s1", token = "", url = `${base}/mcp?project=alpha&agent=laptop-dev`, entry = "cli" } = {}) {
+    const c = spawn("sh", [SCRIPT, mode], { env: { ...process.env, XDG_CACHE_HOME: home, CLAUDE_CODE_ENTRYPOINT: entry, KANBAN_MCP_URL: url, KANBAN_TOKEN: token } });
     running.push(c);
     let out = "";
     let err = "";
@@ -209,7 +209,7 @@ describe("the hook script", () => {
   }, 30_000);
 
   it("wait: a session that was killed doesn't take the message", async () => {
-    const parent = spawn("sh", ["-c", `sh "${SCRIPT}" wait & echo $!; wait`], { env: { ...process.env, XDG_CACHE_HOME: home, KANBAN_MCP_URL: `${base}/mcp?project=alpha&agent=laptop-dev`, KANBAN_TOKEN: "" } });
+    const parent = spawn("sh", ["-c", `sh "${SCRIPT}" wait & echo $!; wait`], { env: { ...process.env, XDG_CACHE_HOME: home, CLAUDE_CODE_ENTRYPOINT: "cli", KANBAN_MCP_URL: `${base}/mcp?project=alpha&agent=laptop-dev`, KANBAN_TOKEN: "" } });
     let pid = 0;
     parent.stdout.on("data", (d) => (pid = Number(d)));
     await waiting(1);
@@ -236,6 +236,13 @@ describe("the hook script", () => {
     expect(await hook("check", "Stop", { url: "" })).toEqual({ code: 0, out: "", err: "" });
     expect(await hook("check", "Stop", { url: "http://127.0.0.1:9/mcp?project=alpha&agent=laptop-dev" })).toEqual({ code: 0, out: "", err: "" });
   }, 20_000);
+
+  it("wait: leaves at once in a session that isn't a terminal, which would never finish otherwise", async () => {
+    tell(["laptop-dev"]);
+    for (const entry of ["sdk-cli", ""]) expect(await hook("wait", "SessionStart", { entry })).toEqual({ code: 0, out: "", err: "" });
+    expect(seen).toEqual([]);
+    expect((await hook("check", "Stop", { entry: "sdk-cli" })).code).toBe(2);
+  });
 
   it("is served with LF endings, and the setup guide shows the same settings", async () => {
     const text = await hookScript().text();

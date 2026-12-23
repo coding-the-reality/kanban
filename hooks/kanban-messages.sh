@@ -49,7 +49,10 @@ case $mode in
     case $(cat "$lock" 2>/dev/null) in "$session "*) rm -f "$lock" ;; esac
     exit 0
     ;;
-  wait) ;;
+  wait)
+    # Only a terminal session can be woken. A scripted one (claude -p) would wait for this hook and never finish.
+    [ "$CLAUDE_CODE_ENTRYPOINT" = cli ] || exit 0
+    ;;
   *) exit 0 ;;
 esac
 
