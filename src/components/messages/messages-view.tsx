@@ -4,6 +4,7 @@ import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { MessagesSquare, Pause, Play } from "lucide-react";
 import { updateProjectAction } from "@/app/actions";
+import type { WorkingArea } from "@/server/services/areas";
 import type { Recipient, ThreadCard } from "@/server/services/messages";
 import { Input, Select } from "@/components/form";
 import { Button, EmptyState, ErrorState } from "@/components/kb";
@@ -11,6 +12,7 @@ import { useAction } from "@/components/use-action";
 import { NewThread } from "./new-thread";
 import { KIND_LABEL, ThreadRow } from "./thread-row";
 import { ThreadSheet, type ThreadSheetView } from "./thread-sheet";
+import { WorkingAreas } from "./working-areas";
 
 interface Filter {
   kind?: string;
@@ -29,6 +31,7 @@ export function MessagesView({
   filter,
   open,
   names,
+  areas,
   paused,
   readOnly,
 }: {
@@ -39,6 +42,7 @@ export function MessagesView({
   filter: Filter;
   open?: ThreadSheetView;
   names: Recipient[];
+  areas: WorkingArea[];
   paused: boolean;
   readOnly: boolean;
 }) {
@@ -58,6 +62,12 @@ export function MessagesView({
   const go = (patch: Record<string, string>) => router.replace(hrefWith(patch), { scroll: false });
   const filtered = Object.values(filter).some(Boolean);
   const senders = [...new Set([...names.filter((n) => n.kind !== "machine").map((n) => n.name), ...(filter.from ? [filter.from] : [])])];
+  // on top while someone is working, out of the way otherwise
+  const workingAreas = (
+    <div className="py-2">
+      <WorkingAreas slug={slug} areas={areas} readOnly={readOnly} />
+    </div>
+  );
 
   return (
     <div className="overflow-y-auto">
@@ -121,6 +131,7 @@ export function MessagesView({
         )}
       </div>
       <div className="flex max-w-[860px] flex-col gap-3 px-6 pt-2 pb-8">
+        {areas.length > 0 && workingAreas}
         {paused && <p className="text-body-sm text-warning-fg">Agents are paused: they can read messages but not post.</p>}
         {error ? (
           <ErrorState title="Can't filter by that" message={error} />
@@ -136,6 +147,7 @@ export function MessagesView({
           </ul>
         )}
         {threads.length === limit && <p className="text-meta text-fg-tertiary">The {limit} most recently active threads. Filter to find older ones.</p>}
+        {areas.length === 0 && workingAreas}
       </div>
       {open && <ThreadSheet slug={slug} view={open} readOnly={readOnly} onClose={() => go({ thread: "" })} />}
     </div>

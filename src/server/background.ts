@@ -1,4 +1,5 @@
 import { db } from "./db/client";
+import { expireAreas } from "./services/areas";
 import { backupNow } from "./services/backup";
 import { seedIfEmpty } from "./services/projects";
 import { expireReviews } from "./services/workflow";
@@ -33,6 +34,11 @@ export function startBackground(): void {
       expireReviews();
     } catch (e) {
       console.error("[kanban] expiring review claims failed:", e);
+    }
+    try {
+      expireAreas();
+    } catch (e) {
+      console.error("[kanban] expiring working areas failed:", e);
     }
   }, 60_000).unref();
 }

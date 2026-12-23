@@ -26,6 +26,7 @@ import {
   type FounderTaskPatch,
 } from "@/server/services/tasks";
 import { addNote, answer, block, release, review } from "@/server/services/workflow";
+import { releasePaths } from "@/server/services/areas";
 import { hideMessage, markThreadRead, postInput, postMessage, reopenThread, replyMessage, resolveThread } from "@/server/services/messages";
 import { setCanary } from "@/server/services/qa-cases";
 import { closeRun, startRetest } from "@/server/services/qa-gate";
@@ -237,6 +238,10 @@ export async function reopenThreadAction(slug: string, thread: string) {
 
 export async function hideMessageAction(slug: string, id: number) {
   return run((me) => hideMessage(w(slug), parse(z.number().int().min(1), id), me).thread);
+}
+
+export async function endWorkingAreaAction(slug: string, agent: string) {
+  return run((me) => releasePaths(w(slug), parse(z.string().max(80), agent), me));
 }
 
 export async function markThreadReadAction(slug: string, thread: string) {

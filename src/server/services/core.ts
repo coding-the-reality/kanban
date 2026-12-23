@@ -119,7 +119,11 @@ export function logActivity(
   // every status change (create, claim, move, submit, review, release) logs { status } before and after
   // and a cleared review claim (released, expired) logs { reviewer } before and after
   const field = (o: unknown, k: string) => (o as Record<string, unknown> | null)?.[k];
-  if (taskId != null && field(after, "status") !== undefined && field(after, "status") !== field(before, "status")) changes?.status.add(taskId);
+  if (taskId != null && field(after, "status") !== undefined && field(after, "status") !== field(before, "status")) {
+    changes?.status.add(taskId);
+    // a working area lasts as long as the work it was claimed for
+    if (field(after, "status") !== "in_progress") q.delete(schema.pathClaims).where(eq(schema.pathClaims.taskId, taskId)).run();
+  }
   if (taskId != null && field(after, "reviewer") === null && field(before, "reviewer")) changes?.reviewOpened.add(taskId);
   // criteria, refs, dependencies and thread entries live in other tables, so bump the task here
   if (taskId != null) q.update(schema.tasks).set({ updatedAt: at }).where(eq(schema.tasks.id, taskId)).run();

@@ -47,8 +47,8 @@ test("drag a card to the next column", async ({ page, request }) => {
   await page.mouse.up();
 
   await expect(el).toHaveAttribute("data-status", "ready");
-  const task = await mcp(request, "get_task", { key: card.key });
-  expect(task.status).toBe("ready");
+  // the card moves on screen before the server has saved it, and the first save after a cold start is slow
+  await expect.poll(async () => (await mcp(request, "get_task", { key: card.key })).status).toBe("ready");
 });
 
 test("answer an agent's question from the Inbox", async ({ page, request }) => {
@@ -154,4 +154,15 @@ test("a message to a person lands in the Inbox; a person can post and pause agen
   await expect(page.getByText("Agents are paused")).toBeVisible();
   await page.getByRole("button", { name: "Resume agents" }).click();
   await expect(page.getByRole("button", { name: "Pause agents" })).toBeVisible();
+});
+
+test("a working area shows live on the Messages page, and a person can end it", async ({ page, request }) => {
+  await open(page, "/p/kioku/messages");
+  await expect(page.getByText("No agent has said which files it is changing")).toBeVisible();
+  await mcp(request, "claim_paths", { paths: ["src/server/"], reason: "Moving auth into its own file" });
+  const area = page.getByRole("list", { name: "Working areas" });
+  await expect(area.getByText("src/server", { exact: true })).toBeVisible({ timeout: 5_000 });
+  await expect(area.getByText("Moving auth into its own file")).toBeVisible();
+  await page.getByRole("button", { name: `End working area of ${AGENT}` }).click();
+  await expect(page.getByText("No agent has said which files it is changing")).toBeVisible();
 });

@@ -400,6 +400,28 @@ export const messageWakes = sqliteTable(
   (t) => [primaryKey({ columns: [t.messageId, t.reader] })],
 );
 
+/** Where an agent says it is working, one area per agent. A warning to others, not a lock. */
+export const pathClaims = sqliteTable(
+  "path_claim",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    projectId: integer("project_id").notNull().references(() => projects.id),
+    /** lower-case, like the names in the message tables */
+    agent: text("agent").notNull(),
+    owner: text("owner"),
+    /** files and folders relative to the repo root, normalized by services/areas.ts */
+    paths: text("paths", { mode: "json" }).$type<string[]>().notNull(),
+    reason: text("reason").notNull(),
+    /** the area ends when this task leaves in_progress */
+    taskId: integer("task_id").references(() => tasks.id),
+    /** how long each board call renews it for */
+    minutes: integer("minutes").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("path_claim_agent").on(t.projectId, t.agent), index("path_claim_task").on(t.taskId)],
+);
+
 export type MessageThread = typeof messageThreads.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 

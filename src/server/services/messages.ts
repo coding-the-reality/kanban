@@ -119,7 +119,7 @@ function resolveRecipients(q: Q, p: Scope, names: string[] | undefined, me: stri
 
 const SECRET = /kbt_[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/;
 
-function assertNoSecret(...texts: string[]): void {
+export function assertNoSecret(...texts: string[]): void {
   if (texts.some((t) => SECRET.test(t))) fail("invalid", "This looks like it contains a board token or a private key. Messages are stored and read by others: leave it out.");
 }
 

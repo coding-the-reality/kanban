@@ -2,6 +2,7 @@ import { MessagesView } from "@/components/messages/messages-view";
 import type { ThreadSheetView } from "@/components/messages/thread-sheet";
 import { THREAD_KINDS } from "@/server/db/schema";
 import { loadProject } from "@/server/load";
+import { workingAreas } from "@/server/services/areas";
 import { ServiceError } from "@/server/services/core";
 import { addressable, getThread, listThreads } from "@/server/services/messages";
 
@@ -40,6 +41,7 @@ export default async function MessagesPage({ params, searchParams }: PageProps<"
       filter={filter}
       open={open}
       names={addressable(project)}
+      areas={workingAreas(project)}
       paused={project.messagesPaused}
       readOnly={project.archivedAt != null}
     />

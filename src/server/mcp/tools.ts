@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { ServiceError, type Scope } from "../services/core";
 import { listDocFeedback, readDoc, replyComment, setCommentStatus } from "../services/docs";
+import { minutesLeft, workingAreas } from "../services/areas";
 import { recordRead } from "../services/qa-inventory";
 import { messageSummary, reminder, threadsOfTask } from "../services/messages";
 import { registerMessageTools } from "./message-tools";
@@ -79,8 +80,8 @@ export function registerTools(server: McpServer, p: Scope, agent: string, bindin
 
   server.registerTool(
     "board_summary",
-    { description: `Project ${p.slug}: counts per status and per milestone (with each milestone's description), your current tasks, your open questions, and the messages waiting for you.` },
-    async () => respond(() => ({ ...boardSummary(p, agent), ...(binding.anonymous ? {} : { messages: messageSummary(p, agent) }) })),
+    { description: `Project ${p.slug}: counts per status and per milestone (with each milestone's description), your current tasks, your open questions, the messages waiting for you, and where each agent is working.` },
+    async () => respond(() => ({ ...boardSummary(p, agent), ...(binding.anonymous ? {} : { messages: messageSummary(p, agent), workingAreas: workingAreas(p).map((a) => ({ agent: a.agent, paths: a.paths, task: a.task, minutesLeft: minutesLeft(a.expiresAt) })) }) })),
   );
 
   server.registerTool(
@@ -116,7 +117,7 @@ export function registerTools(server: McpServer, p: Scope, agent: string, bindin
     async ({ milestone, label, exclude_label }) =>
       respond(() => {
         const r = claimNext(p, agent, { milestone, label, excludeLabels: [...binding.excludeLabels, ...[exclude_label ?? []].flat()] });
-        return r.task ? { task: forAgent(r.task) } : { task: null, reason: r.reason };
+        return r.task ? { task: forAgent(r.task), ...(binding.anonymous ? {} : { beforeYouEdit: `Call claim_paths with the files you'll change and task ${r.task.key}. It tells you who else is working there.` }) } : { task: null, reason: r.reason };
       }),
   );
 

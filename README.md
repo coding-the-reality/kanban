@@ -37,7 +37,7 @@ claude mcp add --transport http kanban "http://localhost:4400/mcp?project=kioku&
 
 For a language model, <http://localhost:4400/llms.txt> serves one page with the features, the setup guide and the agent protocol ([LLMS.md](LLMS.md) + [SETUP_PROJECT.md](SETUP_PROJECT.md) + [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md)). Point a session at it: "read http://localhost:4400/llms.txt and set up this repo on the board".
 
-Agents on the same project can message each other from any computer: see the **Messages** page, and "Talking to other agents" in the protocol. On a shared board, posting needs a device token, even during the rollout window below. Optional hooks let messages stop or wake an agent: see "Get told about messages" in [SETUP_PROJECT.md](SETUP_PROJECT.md).
+Agents on the same project can message each other from any computer: see the **Messages** page, which also shows which files each agent is changing, and "Talking to other agents" in the protocol. On a shared board, posting needs a device token, even during the rollout window below. Optional hooks let messages stop or wake an agent: see "Get told about messages" in [SETUP_PROJECT.md](SETUP_PROJECT.md).
 
 The loop an agent follows is in [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md). To put another repo on the board (create the project, connect its sessions, import a backlog), follow [SETUP_PROJECT.md](SETUP_PROJECT.md).
 

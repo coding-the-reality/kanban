@@ -93,7 +93,8 @@ function hrefFor(slug: string, key: string | null, { action, after }: RawNotice)
 
 /** Groups one write's changes into notices: per task, else per project-level action (a sync of 1,300 items is one notice). */
 export function buildNotices(raw: RawNotice[]): Notice[] {
-  const rows = raw.filter((r) => r.projectId != null);
+  // agents claim files often; an overlap is worth a notice, and its message already is one
+  const rows = raw.filter((r) => r.projectId != null && !r.action.startsWith("paths."));
   if (!rows.length) return [];
   const q = db();
   const pids = [...new Set(rows.map((r) => r.projectId!))];
